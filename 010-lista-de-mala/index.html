@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lista de mala</title>
+<meta name="claude:search" content="App em português que monta a lista do que levar na mala. A pessoa informa destino, número de dias, clima (frio, calor, chuva) e tipo de viagem (praia, trabalho, trilha), e recebe a lista por categoria, com quantidades calculadas, caixinhas para marcar e campo para acrescentar itens. Faixa laranja que é a própria mala aberta, com compartimentos que se enchem a cada item marcado, feita para celular. Também: checklist de viagem, packing list, o que levar na viagem.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --papel:light-dark(#fff,#17120f);--tinta:light-dark(#26150c,#f8f1ec);--apoio:light-dark(#6b594f,#bcaaa0);
+  --campo:light-dark(#f6f1ee,#28201b);--linha:light-dark(#e9dfd9,#3a2f29);--borda:light-dark(#8d7a70,#8d7a70);
+  --casca:light-dark(#ff8b42,#a3420e);--friso:light-dark(#f57f34,#963b0b);--na-casca:light-dark(#2b1206,#fff);
+  --forro:light-dark(#4a1e0b,#2b1106);--no-forro:#fff;--vaga:#ffffff2b;
+  --acao:light-dark(#a03c00,#ffad78);--sobre-acao:light-dark(#fff,#2b1206);--escolhido:light-dark(#ffe9dc,#4b2410);
+  --erro:light-dark(#b3261e,#ff9a92);--solta:cubic-bezier(.23,1,.32,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--papel);color:var(--tinta);font:500 16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,fieldset,legend{margin:0;padding:0;border:0}
+ul{list-style:none}
+button,input,select{font:inherit;color:inherit}
+button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+svg.i{display:block;width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--acao);outline-offset:2px}
+.miolo{width:min(100%,1120px);margin:auto;padding-inline:16px}
+.redondo{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px}
+
+/* A faixa é a casca da mala; dentro do zíper, um compartimento por categoria e uma peça por item. */
+header{padding-block:10px 20px;color:var(--na-casca);background:repeating-linear-gradient(90deg,var(--casca) 0 22px,var(--friso) 22px 26px)}
+header :focus-visible{outline-color:var(--na-casca)}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+h1{font-size:16px;font-weight:600}
+.topo button{display:flex;align-items:center;gap:6px;min-height:44px;font-weight:600}
+.destino{padding-block:6px 16px}
+.destino h2{font-size:clamp(32px,9vw,52px);line-height:1.05;letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance}
+.destino .linha{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
+.destino .linha button{flex:none;min-height:44px;padding-inline:14px;border-radius:12px;background:var(--na-casca);color:var(--casca);font-weight:700}
+#mala{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:6px;border-radius:20px;background:var(--forro);color:var(--no-forro);outline:2px dashed var(--na-casca);outline-offset:4px;margin:6px}
+#mala button{display:flex;flex-direction:column;gap:8px;min-height:104px;padding:10px 8px;border-radius:14px;text-align:left;font-size:14px;font-weight:600;line-height:1.2}
+#mala button:focus-visible{outline-color:#fff;outline-offset:-3px}
+#mala .pecas{flex:1;display:flex;flex-wrap:wrap-reverse;align-content:flex-start;gap:3px}
+#mala .pecas i{width:calc((100% - 12px)/5);max-width:22px;height:11px;border-radius:3px;background:var(--vaga)}
+#mala .pecas .dentro{background:var(--peca)}
+#mala small{display:block;font-size:13px;font-weight:500;color:#f3d9cb;font-variant-numeric:tabular-nums}
+
+main{display:grid;gap:20px;padding-block:20px 96px}
+h2{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.02em}
+.botao{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding:8px 20px;border-radius:14px;background:var(--acao);color:var(--sobre-acao);font-weight:700}
+.leve{min-height:44px;padding:8px 14px;border-radius:12px;background:var(--campo);font-weight:600}
+.leve[aria-pressed=true]{background:var(--acao);color:var(--sobre-acao)}
+.apagar{color:var(--erro)}
+.falha{margin-top:6px;font-size:15px;font-weight:600;color:var(--erro)}
+.campo{width:100%;height:52px;padding-inline:14px;border:0;border-radius:14px;background:var(--campo);font-weight:600}
+.campo::placeholder{color:var(--apoio);opacity:1;font-weight:500}
+select.campo{appearance:none;padding-right:38px;cursor:pointer}
+.escolha{position:relative}
+.escolha svg{position:absolute;right:10px;top:14px;pointer-events:none}
+option{background:var(--papel);color:var(--tinta)}
+
+.placar{position:sticky;top:0;z-index:1;margin-inline:-16px;padding:12px 16px;background:var(--papel)}
+.placar p{font-size:20px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.trilho{height:8px;margin-top:8px;border-radius:4px;background:var(--campo);overflow:hidden}
+.trilho i{display:block;height:100%;border-radius:4px;background:var(--acao);transform-origin:left}
+#f-extra{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#f-extra>.campo{grid-column:1/-1}
+#f-extra .leve{min-height:52px;padding-inline:20px;border-radius:14px;background:var(--acao);color:var(--sobre-acao);font-weight:700}
+#f-extra .falha{grid-column:1/-1;margin:0}
+.acoes{display:flex;flex-wrap:wrap;gap:8px}
+
+#lista section{scroll-margin-top:84px;padding-top:12px;break-inside:avoid}
+#lista section+section{margin-top:16px}
+#lista h3{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:4px;font-size:18px;font-weight:700;letter-spacing:-.01em}
+#lista h3 span{font-size:15px;font-weight:500;letter-spacing:0;color:var(--apoio);font-variant-numeric:tabular-nums}
+#lista li{display:flex;align-items:center;border-bottom:1px solid var(--linha)}
+#lista label{flex:1;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:56px;padding-block:8px;cursor:pointer;touch-action:manipulation}
+#lista input{appearance:none;display:grid;place-items:center;width:28px;height:28px;margin:0;border:2px solid var(--borda);border-radius:9px;cursor:pointer}
+#lista input:checked{border-color:var(--acao);background:var(--acao)}
+#lista input:checked::after{content:"";width:7px;height:13px;margin-top:-3px;border:solid var(--sobre-acao);border-width:0 3px 3px 0;rotate:42deg}
+#lista .nome{font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+#lista .nome small{display:block;font-size:14px;font-weight:500;color:var(--apoio)}
+#lista .quanto{font-weight:700;font-variant-numeric:tabular-nums}
+#lista .feito .nome,#lista .feito .quanto{color:var(--apoio);text-decoration:line-through}
+#lista .redondo{margin-right:-10px;color:var(--apoio)}
+.nota{padding:16px;border-radius:14px;background:var(--campo);text-wrap:pretty}
+#dica,#onde{font-size:15px;color:var(--apoio);text-wrap:pretty}
+#voltar{justify-self:start}
+#aviso{display:grid;gap:12px;padding:16px;border-radius:14px;background:var(--campo)}
+#aviso .leve{justify-self:start;background:var(--papel)}
+
+/* Dados da viagem */
+#f-viagem{display:grid;gap:22px;width:min(100%,560px)}
+#inicio{display:grid;justify-items:center}
+.rotulo,legend{display:block;margin-bottom:8px;font-weight:700}
+.passo{display:grid;grid-template-columns:52px 88px 52px;width:fit-content;border-radius:14px;background:var(--campo)}
+.passo button{width:52px;height:52px}
+.passo input{appearance:textfield;-moz-appearance:textfield;height:52px;padding:0;border:0;background:none;font-size:20px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.passo input::-webkit-inner-spin-button{display:none}
+.fichas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fichas label{position:relative;display:grid;justify-items:center;align-content:center;gap:6px;min-height:84px;border-radius:14px;background:var(--campo);font-weight:600;cursor:pointer;touch-action:manipulation}
+.fichas input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.fichas label:has(:checked){background:var(--escolhido);box-shadow:inset 0 0 0 2px var(--acao)}
+.fichas label:has(:focus-visible){outline:3px solid var(--acao);outline-offset:2px}
+.fichas svg{width:28px;height:28px}
+legend span{font-weight:500;color:var(--apoio)}
+
+dialog{width:min(100%,560px);max-width:none;max-height:92dvh;margin:auto auto 0;padding:12px 16px 20px;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:24px 24px 0 0;background:var(--papel);color:var(--tinta)}
+dialog::backdrop{background:#0009}
+.cabeca{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.cabeca .redondo{margin-right:-10px}
+#viagens li button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;min-height:68px;padding-block:12px;border-bottom:1px solid var(--linha);text-align:left}
+#viagens b{font-weight:700;overflow-wrap:anywhere}
+#viagens small{grid-column:1/-1;font-size:14px;color:var(--apoio)}
+#viagens span{font-variant-numeric:tabular-nums}
+#viagens [aria-current] b{color:var(--acao)}
+#nova{margin-top:16px}
+#apagar{width:100%;margin-top:10px}
+
+#recado{position:fixed;inset:auto 16px 16px;z-index:2;width:fit-content;max-width:min(460px,100% - 32px);margin-inline:auto;display:flex;align-items:center;gap:8px;padding:6px 18px;border-radius:14px;background:var(--tinta);color:var(--papel);box-shadow:0 8px 24px #0004}
+#recado span{padding-block:9px;overflow-wrap:anywhere}
+#recado button{flex:none;min-height:44px;margin-right:-10px;padding-inline:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#recado :focus-visible{outline-color:currentColor}
+
+@media(min-width:560px){
+  dialog{margin-block:auto;border-radius:24px;padding:16px 24px 24px}
+  #f-extra{grid-template-columns:minmax(0,1fr) 210px auto}
+  #f-extra>.campo{grid-column:auto}
+}
+@media(min-width:800px){
+  .miolo{padding-inline:32px}
+  header{padding-block:16px 32px}
+  .capa{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);align-items:end;gap:40px}
+  .capa.so{display:block}
+  .destino{padding-bottom:4px}
+  .destino .linha{display:grid;justify-items:start;margin-top:12px}
+  #mala button{min-height:120px;padding:12px}
+  .placar{margin-inline:0;padding-inline:0}
+  #lista{columns:2;column-gap:56px}
+  #lista section+section{margin-top:0}
+  #lista section{padding-block:12px 16px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .trilho i{transition:transform .25s var(--solta)}
+  #mala .pecas i{transition:background-color .25s}
+  .botao:active,.leve:active{transform:scale(.98)}
+}
+@media(forced-colors:active){.leve,.campo,.passo,.trilho,.fichas label,#mala .pecas i{border:1px solid}.fichas label:has(:checked),#mala .pecas .dentro,.trilho i{background:Highlight;forced-color-adjust:none}}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6.500 6.500 11 11M17.500 6.500l-11 11"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5.500v13M5.500 12h13"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5.500 12h13"/></symbol>
+  <symbol id="i-abre" viewBox="0 0 24 24"><path d="m6.500 9.500 5.500 5.500 5.500-5.500"/></symbol>
+  <symbol id="i-frio" viewBox="0 0 24 24"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/></symbol>
+  <symbol id="i-calor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/></symbol>
+  <symbol id="i-chuva" viewBox="0 0 24 24"><path d="M3.500 12a8.500 8.500 0 0 1 17 0zM12 3.500V2.500M12 12v6.500a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-praia" viewBox="0 0 24 24"><path d="M3 16c1.500-1.500 3-1.500 4.500 0s3 1.500 4.500 0 3-1.500 4.500 0 3 1.500 4.500 0M3 20.500c1.500-1.500 3-1.500 4.500 0s3 1.500 4.500 0 3-1.500 4.500 0 3 1.500 4.500 0M6 11a6 6 0 0 1 12 0"/></symbol>
+  <symbol id="i-trabalho" viewBox="0 0 24 24"><rect x="3.500" y="8" width="17" height="11.500" rx="2"/><path d="M9 8V6a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 15 6v2M3.500 13h17"/></symbol>
+  <symbol id="i-trilha" viewBox="0 0 24 24"><path d="m2.500 19 6.500-11 4 6.500 2.500-4 6 8.500zM7 11.500l2 1.500 2-1.500"/></symbol>
+</svg>
+
+<header>
+  <div class="miolo">
+    <div class="topo"><h1>Lista de mala</h1><button type="button" id="trocar" hidden><span>Minhas viagens</span><svg class="i" aria-hidden="true"><use href="#i-abre"/></svg></button></div>
+    <div class="capa so" id="capa">
+      <div class="destino">
+        <h2 id="destino">Abrindo suas viagens…</h2>
+        <div class="linha"><p id="resumo"></p><button type="button" id="editar" hidden>Editar viagem</button></div>
+      </div>
+      <div id="mala" role="group" aria-label="Compartimentos da mala" hidden></div>
+    </div>
+  </div>
+</header>
+
+<main class="miolo">
+  <div id="aviso" role="status" hidden><p id="aviso-texto"></p><button type="button" class="leve" id="testar" hidden>Testar sem salvar</button></div>
+
+  <div id="inicio" hidden>
+    <form id="f-viagem" novalidate autocomplete="off">
+      <div>
+        <label class="rotulo" for="v-destino">Destino</label>
+        <input class="campo" id="v-destino" type="text" maxlength="60" placeholder="Cidade, praia, parque…" aria-describedby="e-destino" enterkeyhint="done">
+        <p class="falha" id="e-destino" role="alert" hidden></p>
+      </div>
+      <div>
+        <label class="rotulo" for="v-dias">Quantos dias</label>
+        <div class="passo">
+          <button type="button" class="redondo" id="menos" aria-label="Um dia a menos"><svg class="i" aria-hidden="true"><use href="#i-menos"/></svg></button>
+          <input id="v-dias" type="number" inputmode="numeric" min="1" max="90" value="5" aria-describedby="e-dias">
+          <button type="button" class="redondo" id="mais" aria-label="Um dia a mais"><svg class="i" aria-hidden="true"><use href="#i-mais"/></svg></button>
+        </div>
+        <p class="falha" id="e-dias" role="alert" hidden></p>
+      </div>
+      <fieldset aria-describedby="e-clima">
+        <legend>Clima <span>(pode marcar mais de um)</span></legend>
+        <div class="fichas">
+          <label><input type="checkbox" name="clima" id="c-frio" value="frio"><svg class="i" aria-hidden="true"><use href="#i-frio"/></svg>Frio</label>
+          <label><input type="checkbox" name="clima" id="c-calor" value="calor"><svg class="i" aria-hidden="true"><use href="#i-calor"/></svg>Calor</label>
+          <label><input type="checkbox" name="clima" id="c-chuva" value="chuva"><svg class="i" aria-hidden="true"><use href="#i-chuva"/></svg>Chuva</label>
+        </div>
+        <p class="falha" id="e-clima" role="alert" hidden></p>
+      </fieldset>
+      <fieldset aria-describedby="e-tipo">
+        <legend>Tipo de viagem <span>(pode marcar mais de um)</span></legend>
+        <div class="fichas">
+          <label><input type="checkbox" name="tipo" id="t-praia" value="praia"><svg class="i" aria-hidden="true"><use href="#i-praia"/></svg>Praia</label>
+          <label><input type="checkbox" name="tipo" id="t-trabalho" value="trabalho"><svg class="i" aria-hidden="true"><use href="#i-trabalho"/></svg>Trabalho</label>
+          <label><input type="checkbox" name="tipo" id="t-trilha" value="trilha"><svg class="i" aria-hidden="true"><use href="#i-trilha"/></svg>Trilha</label>
+        </div>
+        <p class="falha" id="e-tipo" role="alert" hidden></p>
+      </fieldset>
+      <button class="botao" id="salvar">Montar lista</button>
+    </form>
+  </div>
+
+  <div id="tela" hidden style="display:grid;gap:20px">
+    <div class="placar"><p id="conta" role="status"></p><div class="trilho" aria-hidden="true"><i id="barra"></i></div></div>
+    <form id="f-extra" novalidate autocomplete="off">
+      <input class="campo" id="extra" type="text" maxlength="200" placeholder="Acrescentar item" aria-label="Acrescentar item" aria-describedby="e-extra" enterkeyhint="done">
+      <div class="escolha"><select class="campo" id="onde-vai" aria-label="Categoria do item"></select><svg class="i" aria-hidden="true"><use href="#i-abre"/></svg></div>
+      <button class="leve">Incluir</button>
+      <p class="falha" id="e-extra" role="alert" hidden></p>
+    </form>
+    <div class="acoes">
+      <button type="button" class="leve" id="so-falta" aria-pressed="false">Só o que falta</button>
+      <button type="button" class="leve" id="copiar">Copiar lista</button>
+      <button type="button" class="leve" id="limpar">Desmarcar tudo</button>
+    </div>
+    <p class="nota" id="vazio" hidden></p>
+    <div id="lista"></div>
+    <button type="button" class="leve" id="voltar" hidden></button>
+    <p id="dica" hidden>As roupas são para 7 dias, contando com uma lavagem por semana.</p>
+  </div>
+  <p id="onde" role="status"></p>
+</main>
+
+<dialog id="d-viagem" aria-labelledby="t-viagem">
+  <div class="cabeca"><h2 id="t-viagem"></h2><button type="button" class="redondo" data-fechar aria-label="Fechar"><svg class="i" aria-hidden="true"><use href="#i-fechar"/></svg></button></div>
+  <div id="caixa"></div>
+  <button type="button" class="leve apagar" id="apagar">Apagar viagem</button>
+</dialog>
+<dialog id="d-viagens" aria-labelledby="t-viagens">
+  <div class="cabeca"><h2 id="t-viagens">Minhas viagens</h2><button type="button" class="redondo" data-fechar aria-label="Fechar"><svg class="i" aria-hidden="true"><use href="#i-fechar"/></svg></button></div>
+  <ul id="viagens"></ul>
+  <button type="button" class="botao" id="nova"><svg class="i" aria-hidden="true"><use href="#i-mais"/></svg>Nova viagem</button>
+</dialog>
+<div id="recado" hidden><span id="recado-texto" role="status"></span><button type="button" id="recado-acao"></button></div>
+
+<script>
+{
+/* regras: funções puras, testadas em tests/regras.test.mjs */
+const CLIMAS = ['frio', 'calor', 'chuva'], TIPOS = ['praia', 'trabalho', 'trilha'], DIAS_MAXIMO = 90, NOME_MAXIMO = 60;
+// id, título na lista, nome curto no compartimento, cor da peça guardada
+const CATEGORIAS = [
+  ['doc', 'Documentos e dinheiro', 'Documentos', '#ffd35c'], ['roupa', 'Roupas', 'Roupas', '#8fc7ff'],
+  ['uso', 'Calçados e acessórios', 'Calçados', '#ffb3a1'], ['higiene', 'Higiene e saúde', 'Higiene', '#b7ead9'],
+  ['eletro', 'Eletrônicos', 'Eletrônicos', '#d9c8ff'], ['outros', 'Outros', 'Outros', '#ffffff'],
+];
+function objeto(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+// Junta duas gravações: objetos campo a campo; o resto (listas, null) substitui. Igual ao update do banco.
+function juntar(a, b) {
+  const r = { ...a };
+  for (const [k, v] of Object.entries(b ?? {})) r[k] = objeto(v) ? juntar(objeto(r[k]) ? r[k] : {}, v) : v;
+  return r;
+}
+function limpar(s) { return String(s ?? '').trim().replace(/\s+/g, ' '); }
+function semAcento(s) { return limpar(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+// Catálogo: [id, categoria, nome, quantidade, observação]. A quantidade recebe a viagem; 0 deixa o item fora.
+// n = dias de roupa: depois de uma semana, conta com uma lavagem.
+const CATALOGO = [
+  ['identidade', 'doc', 'Documento com foto', () => 1, 'Passaporte, se for sair do país'],
+  ['passagem', 'doc', 'Passagens e reservas', () => 1],
+  ['cartao', 'doc', 'Cartões e dinheiro', () => 1],
+  ['saude', 'doc', 'Cartão do plano de saúde ou SUS', () => 1],
+  ['cracha', 'doc', 'Crachá e cartões de visita', v => v.trabalho],
+
+  ['intima', 'roupa', 'Roupas íntimas', v => v.n + 1],
+  ['meia', 'roupa', 'Pares de meias', v => v.soPraia && !v.frio ? Math.ceil(v.n / 3) : v.n],
+  ['camiseta', 'roupa', 'Camisetas', v => v.trabalho || v.trilha ? Math.ceil(v.n / 2) : v.n],
+  ['camisa', 'roupa', 'Camisas ou blusas sociais', v => v.trabalho && Math.min(v.n, 5)],
+  ['social', 'roupa', 'Calças ou saias sociais', v => v.trabalho && Math.ceil(Math.min(v.n, 5) / 3)],
+  ['blazer', 'roupa', 'Blazer', v => v.trabalho],
+  ['calca', 'roupa', 'Calças', v => Math.ceil(v.n / (v.frio ? 3 : 4))],
+  ['bermuda', 'roupa', 'Bermudas ou shorts', v => (v.calor || v.praia) && Math.ceil(v.n / 3)],
+  ['banho', 'roupa', 'Roupas de banho', v => v.praia && Math.min(3, Math.ceil(v.n / 2))],
+  ['saida', 'roupa', 'Saída de praia ou camisa leve', v => v.praia],
+  ['seca', 'roupa', 'Camisetas de secagem rápida', v => v.trilha && Math.ceil(v.n / 2)],
+  ['calcatrilha', 'roupa', 'Calças de trilha', v => v.trilha && Math.ceil(v.n / 4)],
+  ['agasalho', 'roupa', 'Agasalho leve', v => !v.frio, 'Para a noite e o ar-condicionado'],
+  ['blusa', 'roupa', 'Blusas de frio', v => v.frio && Math.ceil(v.n / 3)],
+  ['casaco', 'roupa', 'Casaco pesado', v => v.frio],
+  ['segundapele', 'roupa', 'Conjuntos de segunda pele', v => v.frio && Math.ceil(v.n / 4)],
+  ['capa', 'roupa', 'Capa de chuva ou jaqueta impermeável', v => v.chuva],
+  ['pijama', 'roupa', 'Pijama', v => v.dias > 1 && Math.ceil(v.n / 4)],
+
+  ['tenis', 'uso', 'Tênis confortável', () => 1],
+  ['chinelo', 'uso', 'Chinelo', () => 1],
+  ['sapato', 'uso', 'Sapato social', v => v.trabalho],
+  ['cinto', 'uso', 'Cinto', v => v.trabalho],
+  ['bota', 'uso', 'Bota de trilha já amaciada', v => v.trilha],
+  ['calcadochuva', 'uso', 'Calçado que possa molhar', v => v.chuva && !v.trilha],
+  ['chapeu', 'uso', 'Boné ou chapéu', v => v.calor || v.praia || v.trilha],
+  ['oculos', 'uso', 'Óculos de sol', v => v.calor || v.praia || v.trilha],
+  ['gorro', 'uso', 'Gorro', v => v.frio],
+  ['luva', 'uso', 'Luvas', v => v.frio],
+  ['cachecol', 'uso', 'Cachecol', v => v.frio],
+  ['guardachuva', 'uso', 'Guarda-chuva', v => v.chuva],
+
+  ['dente', 'higiene', 'Escova, pasta e fio dental', () => 1],
+  ['desodorante', 'higiene', 'Desodorante', () => 1],
+  ['xampu', 'higiene', 'Xampu, condicionador e sabonete', () => 1],
+  ['pente', 'higiene', 'Pente ou escova de cabelo', () => 1],
+  ['remedio', 'higiene', 'Remédios de uso contínuo', () => 1, 'Leve na bagagem de mão, com a receita'],
+  ['basico', 'higiene', 'Remédios para dor e enjoo', () => 1],
+  ['protetor', 'higiene', 'Protetor solar', v => v.calor || v.praia || v.trilha],
+  ['possol', 'higiene', 'Hidratante pós-sol', v => v.praia],
+  ['repelente', 'higiene', 'Repelente', v => v.calor || v.praia || v.trilha],
+  ['labial', 'higiene', 'Hidratante para lábios e pele', v => v.frio],
+  ['curativo', 'higiene', 'Kit de primeiros socorros', v => v.trilha],
+
+  ['celular', 'eletro', 'Celular e carregador', () => 1],
+  ['bateria', 'eletro', 'Bateria externa', () => 1, 'Em avião, só na bagagem de mão'],
+  ['fone', 'eletro', 'Fones de ouvido', () => 1],
+  ['adaptador', 'eletro', 'Adaptador de tomada', () => 1],
+  ['notebook', 'eletro', 'Notebook e carregador', v => v.trabalho],
+  ['capinha', 'eletro', 'Capa à prova d’água para o celular', v => v.praia || v.chuva],
+  ['lanterna', 'eletro', 'Lanterna de cabeça e pilhas', v => v.trilha],
+
+  ['chave', 'outros', 'Chaves de casa', () => 1],
+  ['garrafa', 'outros', 'Garrafa de água', () => 1],
+  ['suja', 'outros', 'Saco para roupa suja', v => v.dias > 1],
+  ['travesseiro', 'outros', 'Travesseiro de viagem', () => 1],
+  ['canga', 'outros', 'Canga ou toalha de praia', v => v.praia],
+  ['bolsapraia', 'outros', 'Bolsa de praia', v => v.praia],
+  ['caderno', 'outros', 'Caderno e caneta', v => v.trabalho],
+  ['mochila', 'outros', 'Mochila de trilha', v => v.trilha],
+  ['lanche', 'outros', 'Lanches para a trilha', v => v.trilha],
+  ['mapa', 'outros', 'Mapa salvo para usar sem sinal', v => v.trilha],
+  ['apito', 'outros', 'Apito', v => v.trilha],
+  ['molhada', 'outros', 'Saco para roupa molhada', v => v.praia || v.chuva],
+];
+
+// Registro salvo -> viagem conferida, ou null se não der para usar.
+function lerViagem(r) {
+  const destino = limpar(r?.destino).slice(0, NOME_MAXIMO), dias = Math.round(Number(r?.dias));
+  if (!destino || r.apagada || !(dias >= 1)) return null;
+  const so = (lista, valem) => valem.filter(x => Array.isArray(lista) && lista.includes(x));
+  const v = { destino, dias: Math.min(dias, DIAS_MAXIMO), clima: so(r.clima, CLIMAS), tipo: so(r.tipo, TIPOS), em: Number(r.em) || 0, marcados: {}, tirados: {}, extras: {} };
+  for (const [k, q] of Object.entries(r.marcados ?? {})) if (Number(q) > 0) v.marcados[k] = Number(q);
+  for (const [k, t] of Object.entries(r.tirados ?? {})) if (t === true) v.tirados[k] = true;
+  for (const [k, e] of Object.entries(r.extras ?? {})) {
+    if (!objeto(e) || typeof e.n !== 'string' || !limpar(e.n)) continue;
+    v.extras[k] = { n: limpar(e.n).slice(0, NOME_MAXIMO), c: CATEGORIAS.some(([c]) => c === e.c) ? e.c : 'outros' };
+  }
+  return v;
+}
+// A lista nunca é salva: sai sempre dos dados da viagem. Por isso editar a viagem não perde marcações nem itens próprios.
+function sugestoes(v) {
+  const c = { dias: v.dias, n: Math.min(v.dias, 7), soPraia: v.tipo.length === 1 && v.tipo[0] === 'praia' };
+  for (const x of CLIMAS) c[x] = v.clima.includes(x);
+  for (const x of TIPOS) c[x] = v.tipo.includes(x);
+  return CATALOGO.map(([id, cat, nome, quantos, nota]) => ({ id, cat, nome, q: Number(quantos(c)), nota, extra: false })).filter(i => i.q > 0);
+}
+function montarLista(v) {
+  const extras = Object.keys(v.extras).sort().map(id => ({ id, cat: v.extras[id].c, nome: v.extras[id].n, q: 1, extra: true }));
+  return [...sugestoes(v).filter(i => !v.tirados[i.id]), ...extras].map(i => {
+    // Se a viagem ficou mais longa depois de marcar, o item volta a faltar e diz quanto já foi.
+    const tem = v.marcados[i.id] ?? 0, feito = tem >= i.q;
+    return { ...i, feito, nota: tem && !feito ? `Você já guardou ${tem}` : i.nota };
+  });
+}
+function tirados(v) { return sugestoes(v).filter(i => v.tirados[i.id]); }
+// "meias, livro; boné" -> nomes separados, com inicial maiúscula e sem repetir.
+function lerNomes(s) {
+  const vistos = new Set();
+  return String(s).split(/[,;\n]/).map(limpar).filter(n => n && !vistos.has(semAcento(n)) && vistos.add(semAcento(n))).map(n => n[0].toUpperCase() + n.slice(1, NOME_MAXIMO));
+}
+function emFrase(l) { return l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l.at(-1)}` : l.join(''); }
+function resumir(v) { return [`${v.dias} ${v.dias === 1 ? 'dia' : 'dias'}`, emFrase(v.clima), emFrase(v.tipo)].filter(Boolean).join(' · '); }
+function listaEmTexto(itens) {
+  return CATEGORIAS.map(([c, titulo]) => [titulo, itens.filter(i => i.cat === c)]).filter(([, l]) => l.length)
+    .map(([t, l]) => `${t}\n${l.map(i => `${i.feito ? '[x]' : '[ ]'} ${i.nome}${i.q > 1 ? ` (${i.q})` : ''}`).join('\n')}`).join('\n\n');
+}
+/* fim das regras */
+
+const $ = id => document.getElementById(id);
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+function no(tag, classe, ...filhos) { const e = document.createElement(tag); if (classe) e.className = classe; e.append(...filhos); return e; }
+function botao(classe, ...filhos) { const b = no('button', classe, ...filhos); b.type = 'button'; return b; }
+function icone(nome) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + nome); s.append(u); return s;
+}
+const novoId = letra => letra + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+let guarda = null, pronto = false, salvas = new Map(), esperando = {}, enviando = {};
+let aberta = null, soFalta = false, editando = null; // editando: id da viagem no formulário, ou null para uma nova
+try { aberta = localStorage.getItem('mala-aberta'); } catch {}
+
+/* ---------- dados na tela ---------- */
+const ver = id => lerViagem(juntar(juntar(salvas.get(id) ?? {}, enviando[id]), esperando[id]));
+const todas = () => [...new Set([...salvas.keys(), ...Object.keys(enviando), ...Object.keys(esperando)])].map(id => [id, ver(id)]).filter(([, v]) => v).sort((a, b) => b[1].em - a[1].em);
+function abrir(id) { aberta = id; soFalta = false; try { localStorage.setItem('mala-aberta', id); } catch {} desenhar(); }
+
+function desenhar() {
+  if (!pronto) return;
+  const lista = todas();
+  if (!lista.some(([id]) => id === aberta)) aberta = lista[0]?.[0] ?? null;
+  const v = aberta && ver(aberta);
+  $('inicio').hidden = !!v; $('tela').hidden = $('mala').hidden = $('editar').hidden = $('trocar').hidden = !v;
+  $('capa').classList.toggle('so', !v);
+  // O mesmo formulário serve a tela inicial e a janela de edição.
+  const casa = v ? $('caixa') : $('inicio');
+  if ($('f-viagem').parentNode !== casa) {
+    if (!v && $('d-viagem').open) $('d-viagem').close();
+    casa.append($('f-viagem'));
+    if (!v) preencher(null);
+  }
+  if (!v) {
+    $('destino').textContent = 'Para onde você vai?';
+    $('resumo').textContent = 'Conte como é a viagem e a lista sai pronta.';
+    return;
+  }
+  const itens = montarLista(v), feitos = itens.filter(i => i.feito).length;
+  $('destino').textContent = v.destino; $('resumo').textContent = resumir(v);
+  $('conta').textContent = itens.length && feitos === itens.length ? 'Mala pronta' : `${feitos} de ${itens.length} na mala`;
+  $('barra').style.transform = `scaleX(${itens.length ? feitos / itens.length : 0})`;
+  desenharMala(itens); desenharLista(itens);
+  $('so-falta').setAttribute('aria-pressed', soFalta);
+  $('limpar').disabled = !feitos; $('dica').hidden = v.dias <= 7;
+  const fora = tirados(v).length;
+  $('voltar').hidden = !fora; $('voltar').textContent = `Trazer de volta ${plural(fora, 'item tirado', 'itens tirados')}`;
+}
+function desenharMala(itens) {
+  if (!$('mala').children.length) $('mala').append(...CATEGORIAS.map(([c, , curto, cor]) => {
+    const pecas = no('span', 'pecas'), b = botao('', pecas, no('span', '', curto, no('small')));
+    pecas.style.setProperty('--peca', cor); b.dataset.cat = c; return b;
+  }));
+  CATEGORIAS.forEach(([c, titulo], j) => {
+    const b = $('mala').children[j], daqui = itens.filter(i => i.cat === c), feitos = daqui.filter(i => i.feito).length, pecas = b.firstChild;
+    while (pecas.children.length > daqui.length) pecas.lastChild.remove();
+    while (pecas.children.length < daqui.length) pecas.append(no('i'));
+    [...pecas.children].forEach((p, k) => p.classList.toggle('dentro', k < feitos));
+    b.querySelector('small').textContent = `${feitos} de ${daqui.length}`;
+    b.setAttribute('aria-label', `${titulo}: ${feitos} de ${daqui.length} na mala. Ir para a categoria`);
+    b.disabled = !daqui.length;
+  });
+}
+function desenharLista(itens) {
+  const foco = document.activeElement?.closest?.('#lista input')?.dataset.id, visiveis = soFalta ? itens.filter(i => !i.feito) : itens;
+  $('lista').replaceChildren(...CATEGORIAS.flatMap(([c, titulo]) => {
+    const linhas = visiveis.filter(i => i.cat === c), total = itens.filter(i => i.cat === c);
+    if (!linhas.length) return [];
+    const s = no('section', '', no('h3', '', titulo, no('span', '', `${total.filter(i => i.feito).length} de ${total.length}`)), no('ul', '', ...linhas.map(linha)));
+    s.id = 'cat-' + c; return [s];
+  }));
+  $('vazio').hidden = visiveis.length > 0;
+  $('vazio').textContent = itens.length ? 'Tudo já está na mala. Boa viagem!' : 'A lista está vazia. Acrescente o que você quer levar.';
+  if (foco) [...$('lista').querySelectorAll('input')].find(x => x.dataset.id === foco)?.focus({ preventScroll: true });
+}
+function linha(i) {
+  const caixa = no('input'); caixa.type = 'checkbox'; caixa.checked = i.feito; caixa.dataset.id = i.id;
+  const nome = no('span', 'nome', i.nome); if (i.nota) nome.append(no('small', '', i.nota));
+  const x = botao('redondo', icone('fechar')); x.dataset.tirar = i.id; x.setAttribute('aria-label', `Tirar ${i.nome} da lista`);
+  return no('li', i.feito ? 'feito' : '', no('label', '', caixa, nome, no('span', 'quanto', i.q > 1 ? String(i.q) : '')), x);
+}
+
+let relogio, aoAgir = null;
+function recado(frase, nome, acao) {
+  clearTimeout(relogio);
+  $('recado-texto').textContent = frase;
+  $('recado-acao').hidden = !acao; $('recado-acao').textContent = nome ?? ''; aoAgir = acao ?? null;
+  $('recado').hidden = false;
+  relogio = setTimeout(() => { $('recado').hidden = true; }, acao ? 9000 : 5000);
+}
+function avisar(frase, testar) { $('aviso').hidden = !frase; $('aviso-texto').textContent = frase || ''; $('testar').hidden = !testar; }
+function falha(id, frase) { $(id).textContent = frase || ''; $(id).hidden = !frase; }
+
+/* ---------- gravar ---------- */
+// A mudança aparece na hora e fica anotada no aparelho até o banco confirmar.
+let lugar = '', caderno = null, gravando = false, semSinal = false;
+function anotarPendentes() {
+  if (!caderno) return;
+  const tudo = {}; for (const id of new Set([...Object.keys(enviando), ...Object.keys(esperando)])) tudo[id] = juntar(enviando[id] ?? {}, esperando[id]);
+  try { Object.keys(tudo).length ? localStorage.setItem(caderno, JSON.stringify(tudo)) : localStorage.removeItem(caderno); } catch {}
+}
+function situacao() {
+  const pendente = Object.keys(enviando).length || Object.keys(esperando).length;
+  $('onde').textContent = pendente ? (semSinal ? 'Sem conexão. Suas mudanças estão guardadas neste aparelho e serão salvas quando o sinal voltar.' : 'Salvando…') : lugar;
+}
+function mudar(id, parte) {
+  if (!guarda) { recado('Suas viagens não estão disponíveis agora. Tente de novo em instantes.'); return false; }
+  esperando[id] = juntar(esperando[id] ?? {}, parte);
+  anotarPendentes(); desenhar(); situacao(); gravar();
+  return true;
+}
+async function gravar() {
+  if (gravando || !guarda) return;
+  gravando = true;
+  for (let id, espera = 1000; (id = Object.keys(enviando)[0] ?? Object.keys(esperando)[0]);) {
+    if (!enviando[id]) { enviando[id] = esperando[id]; delete esperando[id]; }
+    try {
+      if (salvas.has(id) || await guarda.existe(id)) await guarda.mudar(id, enviando[id]);
+      else await guarda.por(id, enviando[id]);
+      salvas.set(id, juntar(salvas.get(id) ?? {}, enviando[id]));
+      delete enviando[id]; semSinal = false; espera = 1000;
+    } catch (e) {
+      if (['unavailable', 'resource_exhausted'].includes(e?.code)) {
+        semSinal = true; situacao();
+        await new Promise(r => setTimeout(r, espera + Math.random() * 500)); espera = Math.min(espera * 2, 30000);
+        continue;
+      }
+      // Recusa definitiva: volta a tela ao que está salvo e avisa.
+      delete enviando[id]; desenhar();
+      recado(e?.code === 'quota_exceeded' ? 'Não salvou: o espaço do app está cheio.' : 'Não consegui salvar a última mudança. Tente de novo.');
+      if (['revoked', 'not_granted', 'capability_disabled'].includes(e?.code)) { gravando = false; semDados('Este app perdeu o acesso às viagens salvas. Abra a página de novo.'); return; }
+    }
+    anotarPendentes(); situacao();
+  }
+  gravando = false;
+}
+let faxina = false;
+function receber(registros) {
+  salvas = new Map(registros.filter(([id]) => /^v[a-z0-9]+$/.test(id))); pronto = true; desenhar();
+  // Viagem apagada fica marcada para dar tempo de desfazer; na visita seguinte sai de vez.
+  if (faxina) return; faxina = true;
+  for (const [id, r] of salvas) if (r?.apagada && !esperando[id] && !enviando[id]) guarda?.apagar(id).catch(() => {});
+}
+function guardaSimples(ler, escrever) {
+  const mexer = f => { const tudo = ler(); f(tudo); escrever(tudo); };
+  guarda = {
+    existe: async id => id in ler(), por: async (id, r) => mexer(t => { t[id] = r; }),
+    mudar: async (id, r) => mexer(t => { t[id] = juntar(t[id] ?? {}, r); }), apagar: async id => mexer(t => { delete t[id]; }),
+  };
+  receber(Object.entries(ler()));
+}
+function guardaLocal() {
+  const CHAVE = 'lista-de-mala-v1', ler = () => JSON.parse(localStorage.getItem(CHAVE) || '{}');
+  guardaSimples(ler, t => localStorage.setItem(CHAVE, JSON.stringify(t)));
+  addEventListener('storage', e => { if (e.key === CHAVE) receber(Object.entries(ler())); });
+  lugar = 'Suas viagens ficam salvas só neste navegador.';
+}
+function guardaTeste() {
+  let memoria = {};
+  guardaSimples(() => structuredClone(memoria), t => { memoria = t; });
+  avisar('Modo de teste: nada do que você fizer aqui será salvo.');
+}
+function semDados(frase) {
+  guarda = null;
+  if (!pronto) $('destino').textContent = 'Viagens indisponíveis';
+  avisar(frase, !pronto);
+}
+async function abrirDados() {
+  // Aberto como página própria (arquivo no computador ou outro site), fora do Claude.
+  if (!window.claude?.use && self === top) {
+    try { guardaLocal(); situacao(); } catch { semDados('Este navegador não deixou abrir as viagens salvas. Confira se o armazenamento de sites está liberado.'); }
+    return;
+  }
+  const FALHOU = 'Não consegui abrir suas viagens salvas. Nada foi apagado. Entre na sua conta do Claude e abra o app de novo.';
+  const demora = setTimeout(() => avisar('Está demorando para abrir suas viagens. Confira sua internet; elas aparecem assim que a conexão voltar.'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const eu = await user?.id();
+    if (!db || !eu) { clearTimeout(demora); return semDados(FALHOU); }
+    const colecao = db.collection('data/users/' + eu);
+    guarda = {
+      existe: async id => (await colecao.doc(id).get()).exists,
+      por: (id, r) => colecao.doc(id).set(r), mudar: (id, r) => colecao.doc(id).update(r), apagar: id => colecao.doc(id).delete(),
+    };
+    lugar = 'Suas viagens ficam salvas na sua conta e só você vê.';
+    // Mudanças que não deram tempo de salvar na última visita.
+    caderno = 'mala-pendente-' + eu;
+    try { const p = JSON.parse(localStorage.getItem(caderno) || '{}'); for (const [id, parte] of Object.entries(p)) esperando[id] = juntar(parte, esperando[id]); } catch {}
+    situacao(); gravar();
+    colecao.onSnapshot(s => {
+      const confirmado = !s.metadata.fromCache;
+      if (confirmado) { clearTimeout(demora); avisar(''); }
+      // Uma cópia vazia ainda não confirmada não quer dizer que não há viagens.
+      if (confirmado || s.docs.length) receber(s.docs.map(d => [d.id, d.data()]));
+    }, () => { clearTimeout(demora); semDados(FALHOU); });
+  } catch { clearTimeout(demora); semDados(FALHOU); }
+}
+
+/* ---------- viagem ---------- */
+const marcadas = nome => [...document.querySelectorAll(`input[name=${nome}]:checked`)].map(x => x.value);
+const lerForm = () => ({ destino: $('v-destino').value, dias: $('v-dias').value, clima: marcadas('clima'), tipo: marcadas('tipo') });
+function preencher(id, valores) {
+  editando = id;
+  const v = valores ?? (id && ver(id)) ?? { destino: '', dias: 5, clima: [], tipo: [] };
+  $('v-destino').value = v.destino; $('v-dias').value = v.dias;
+  for (const x of document.querySelectorAll('.fichas input')) x.checked = v[x.name].includes(x.value);
+  for (const e of ['e-destino', 'e-dias', 'e-clima', 'e-tipo']) falha(e);
+  $('salvar').textContent = id ? 'Salvar viagem' : 'Montar lista';
+  $('t-viagem').textContent = id ? 'Editar viagem' : 'Nova viagem'; $('apagar').hidden = !id;
+}
+function abrirForm(id, valores) { preencher(id, valores); $('recado').hidden = true; $('d-viagem').showModal(); $('d-viagem').scrollTop = 0; }
+$('editar').addEventListener('click', () => abrirForm(aberta));
+$('nova').addEventListener('click', () => { $('d-viagens').close(); abrirForm(null); });
+function passo(d) { $('v-dias').value = Math.min(DIAS_MAXIMO, Math.max(1, (Math.round(Number($('v-dias').value)) || 0) + d)); falha('e-dias'); }
+$('menos').addEventListener('click', () => passo(-1));
+$('mais').addEventListener('click', () => passo(1));
+$('v-destino').addEventListener('input', () => falha('e-destino'));
+$('v-dias').addEventListener('input', () => falha('e-dias'));
+$('f-viagem').addEventListener('change', ev => { if (ev.target.name) falha('e-' + ev.target.name); });
+$('f-viagem').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const f = lerForm(), dias = Number(f.dias), destino = limpar(f.destino);
+  const erros = [
+    ['e-destino', !destino && 'Escreva para onde você vai.', 'v-destino'],
+    ['e-dias', !(Number.isInteger(dias) && dias >= 1 && dias <= DIAS_MAXIMO) && `Use um número de 1 a ${DIAS_MAXIMO}.`, 'v-dias'],
+    ['e-clima', !f.clima.length && 'Escolha pelo menos um clima.', 'c-frio'],
+    ['e-tipo', !f.tipo.length && 'Escolha pelo menos um tipo de viagem.', 't-praia'],
+  ];
+  for (const [e, frase] of erros) falha(e, frase);
+  const erro = erros.find(([, frase]) => frase); if (erro) return $(erro[2]).focus();
+  const nova = !editando, id = editando ?? novoId('v');
+  if (!mudar(id, { destino, dias, clima: f.clima, tipo: f.tipo, ...(nova && { em: Date.now() }) })) return;
+  if ($('d-viagem').open) $('d-viagem').close();
+  if (nova) { document.activeElement?.blur(); abrir(id); scrollTo(0, 0); }
+  else recado('Viagem salva. Suas marcações continuam na lista.');
+});
+$('apagar').addEventListener('click', () => {
+  const id = editando, v = ver(id);
+  if (!v || !mudar(id, { apagada: true })) return;
+  if ($('d-viagem').open) $('d-viagem').close();
+  recado(`Viagem para ${v.destino} apagada`, 'Desfazer', () => { if (mudar(id, { apagada: null })) abrir(id); });
+});
+$('trocar').addEventListener('click', () => {
+  $('viagens').replaceChildren(...todas().map(([id, v]) => {
+    const itens = montarLista(v), b = botao('', no('b', '', v.destino), no('span', '', `${itens.filter(i => i.feito).length} de ${itens.length}`), no('small', '', resumir(v)));
+    if (id === aberta) b.setAttribute('aria-current', 'true');
+    b.addEventListener('click', () => { $('d-viagens').close(); abrir(id); scrollTo(0, 0); });
+    return no('li', '', b);
+  }));
+  $('d-viagens').showModal();
+});
+for (const d of [$('d-viagem'), $('d-viagens')]) d.addEventListener('click', ev => {
+  const r = d.getBoundingClientRect(); // toque fora da janela
+  if (ev.target.closest('[data-fechar]') || (ev.target === d && (ev.clientY < r.top || ev.clientY > r.bottom || ev.clientX < r.left || ev.clientX > r.right))) d.close();
+});
+
+/* ---------- lista ---------- */
+$('onde-vai').append(...CATEGORIAS.map(([c, titulo]) => { const o = no('option', '', titulo); o.value = c; return o; }));
+$('onde-vai').value = 'outros';
+$('mala').addEventListener('click', ev => {
+  const c = ev.target.closest('button')?.dataset.cat; if (!c) return;
+  if (!$('cat-' + c)) { soFalta = false; desenhar(); }
+  $('cat-' + c)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+});
+$('lista').addEventListener('change', ev => {
+  const id = ev.target.dataset.id, i = montarLista(ver(aberta)).find(x => x.id === id); if (!i) return;
+  if (!mudar(aberta, { marcados: { [id]: ev.target.checked ? i.q : null } })) ev.target.checked = !ev.target.checked;
+});
+$('lista').addEventListener('click', ev => {
+  const id = ev.target.closest('[data-tirar]')?.dataset.tirar; if (!id) return;
+  const viagem = aberta, v = ver(viagem), i = montarLista(v).find(x => x.id === id); if (!i) return;
+  const marca = v.marcados[id] ?? null;
+  if (mudar(viagem, i.extra ? { extras: { [id]: null }, marcados: { [id]: null } } : { tirados: { [id]: true } }))
+    recado(`${i.nome}: fora da lista`, 'Desfazer', () => mudar(viagem, i.extra ? { extras: { [id]: v.extras[id] }, marcados: { [id]: marca } } : { tirados: { [id]: null } }));
+});
+$('voltar').addEventListener('click', () => mudar(aberta, { tirados: Object.fromEntries(tirados(ver(aberta)).map(i => [i.id, null])) }));
+$('f-extra').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const nomes = lerNomes($('extra').value), v = ver(aberta);
+  if (!nomes.length) { falha('e-extra', 'Escreva o que você quer levar.'); return $('extra').focus(); }
+  const tem = new Set(montarLista(v).map(i => semAcento(i.nome))), fora = new Map(tirados(v).map(i => [semAcento(i.nome), i.id]));
+  const novos = nomes.filter(n => !tem.has(semAcento(n)));
+  if (!novos.length) return falha('e-extra', nomes.length === 1 ? `${nomes[0]} já está na lista.` : 'Esses itens já estão na lista.');
+  const parte = { extras: {}, tirados: {} };
+  for (const n of novos) { const id = fora.get(semAcento(n)); if (id) parte.tirados[id] = null; else parte.extras[novoId('x')] = { n, c: $('onde-vai').value }; }
+  soFalta = false;
+  if (mudar(aberta, parte)) { $('extra').value = ''; falha('e-extra'); recado(novos.length === 1 ? `${novos[0]} entrou na lista` : `${novos.length} itens entraram na lista`); }
+});
+$('extra').addEventListener('input', () => falha('e-extra'));
+$('so-falta').addEventListener('click', () => { soFalta = !soFalta; desenhar(); });
+$('limpar').addEventListener('click', () => {
+  const viagem = aberta, antes = ver(viagem).marcados;
+  if (mudar(viagem, { marcados: Object.fromEntries(Object.keys(antes).map(k => [k, null])) })) recado('Tudo desmarcado', 'Desfazer', () => mudar(viagem, { marcados: antes }));
+});
+$('copiar').addEventListener('click', async () => {
+  const v = ver(aberta);
+  try { await navigator.clipboard.writeText(`Mala para ${v.destino} (${resumir(v)})\n\n${listaEmTexto(montarLista(v))}`); recado('Lista copiada. É só colar na conversa.'); }
+  catch { recado('O navegador não deixou copiar a lista.'); }
+});
+$('recado-acao').addEventListener('click', () => { const f = aoAgir; aoAgir = null; $('recado').hidden = true; f?.(); });
+$('testar').addEventListener('click', guardaTeste);
+
+/* ---------- início: uma versão nova do app recarrega a página; o que estava aberto volta ---------- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ aberta, soFalta, extra: $('extra').value, cat: $('onde-vai').value, form: !$('inicio').hidden || $('d-viagem').open ? lerForm() : null, janela: $('d-viagem').open, editando }));
+function iniciar(antes) {
+  if (antes) { aberta = antes.aberta ?? aberta; soFalta = !!antes.soFalta; $('extra').value = antes.extra ?? ''; $('onde-vai').value = antes.cat ?? 'outros'; }
+  abrirDados();
+  if (!antes?.form) return;
+  const voltar = () => {
+    if (!pronto) return setTimeout(voltar, 100);
+    if (antes.janela && aberta) abrirForm(antes.editando, antes.form); else if (!aberta) preencher(null, antes.form);
+  };
+  voltar();
+}
+hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data);
+}
+</script>
+</body>
+</html>
