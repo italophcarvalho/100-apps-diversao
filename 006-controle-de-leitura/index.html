@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Controle de leitura</title>
+<meta name="claude:search" content="Controle de leitura em português. A pessoa cadastra livros com título, autor e número de páginas, atualiza a página em que está e vê o progresso de cada um. Os terminados viram lombadas coloridas numa estante azul-petróleo com um espaço para cada livro da meta do ano. Tem edição, desfazer e troca de ano, e foi feito para celular. Também: reading tracker, diário de leitura, meta de livros, estante virtual, parecido com Goodreads e Skoob.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@450;600;700&family=Literata:opsz,wght@7..72,600&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --papel:light-dark(#fff,#0f1517);--tinta:light-dark(#0d2229,#eef4f5);--apoio:light-dark(#51646b,#a3b3b8);
+  --campo:light-dark(#eef2f3,#1d272a);--linha:light-dark(#d9e1e3,#2b373b);--borda:light-dark(#71858c,#71858c);
+  --parede:light-dark(#0f4c5c,#0b3540);--vao:light-dark(#0b3d4a,#082a33);--tabua:light-dark(#2f7d90,#245f6e);--na-parede:#fff;--na-parede-2:#c3dde3;
+  --fita:#f2603c;--capa-tinta:#0d2229;
+  --acao:light-dark(#0f4c5c,#a9dbe7);--sobre-acao:light-dark(#fff,#0d2229);--erro:light-dark(#b3261e,#ff9a92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--papel);color:var(--tinta);font:450 16px/1.5 "Albert Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,fieldset{margin:0;padding:0;border:0}
+ul{list-style:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+svg{display:block;width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible,label:has(>:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
+.dentro{width:min(100%,1160px);margin:auto;padding-inline:20px}
+.serifa,h2{font-family:Literata,Georgia,serif;font-weight:600;letter-spacing:-.015em}
+
+/* estante */
+#estante{background:var(--parede);color:var(--na-parede);padding-block:12px 28px}
+#estante :focus-visible{outline-color:#fff}
+claude-header{display:flex;align-items:center;min-height:44px;padding:0;--claude-color:#fff}
+h1{font-size:17px;font-weight:700;line-height:1.2}
+.ano{display:flex;align-items:center;justify-content:space-between;margin:2px -10px 0}
+.ano b{min-width:3em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.ano button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:none}
+.ano button:hover:not(:disabled){background:var(--vao)}
+.ano button:disabled{opacity:.35;cursor:default}
+#placar{margin-top:10px;font-size:clamp(34px,10vw,46px);line-height:1.08}
+#ritmo{margin-top:6px;color:var(--na-parede-2);max-width:42ch}
+.claro{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--vao);color:#fff;font-weight:600}
+.claro:hover{background:var(--tabua)}
+#mudar-meta{margin-top:12px}
+#form-meta{margin-top:14px}
+#form-meta label{display:block;margin-bottom:8px;font-weight:600}
+#form-meta div{display:flex;gap:8px}
+#meta{width:96px;height:52px;padding:0 14px;border:0;border-radius:12px;background:#fff;color:#0d2229;font-size:20px;font-weight:700}
+#form-meta .principal{min-height:52px;padding:0 20px;border:0;border-radius:12px;background:var(--fita);color:var(--capa-tinta);font-weight:700}
+#e-meta{color:#ffd0c4}
+#lombadas{--r:138px;--e:1;display:flex;flex-wrap:wrap;gap:0 4px;margin-top:20px;padding-inline:8px;min-height:var(--r);background:linear-gradient(to top,var(--tabua) 8px,transparent 8px) 0 0/100% var(--r)}
+#lombadas li{display:flex;align-items:flex-end;height:var(--r);padding-bottom:8px}
+#lombadas span{display:flex;align-items:center;width:calc(var(--l)*var(--e)*1px);height:var(--h);padding-block:12px 8px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#fff5,#fff0 18% 78%,#0002) var(--capa);color:var(--capa-tinta);font-size:13px;font-weight:600;line-height:1}
+#lombadas em{flex:none;align-self:flex-start;width:1.3em;max-height:100%;margin:0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;writing-mode:vertical-rl;font-style:normal;line-height:1.3em}
+#lombadas .vazio{--l:32;background:var(--vao)}
+#lombadas .mais{--l:46;background:var(--vao);color:#fff;justify-content:center;font-size:15px}
+#lombadas .novo{animation:chegar .5s cubic-bezier(.23,1,.32,1)}
+@keyframes chegar{from{transform:translateY(-36px);opacity:0}}
+
+/* livros */
+.colunas{display:grid;gap:44px;padding-block:28px 120px}
+.cabeca{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+h2{font-size:25px;line-height:1.15}
+.botao{min-height:48px;padding:0 20px;border:0;border-radius:12px;background:var(--acao);color:var(--sobre-acao);font-weight:700}
+.botao:active{transform:scale(.985)}
+.discreto{min-height:48px;padding:0 16px;border:0;border-radius:12px;background:var(--campo);font-weight:600}
+.discreto:hover{background:var(--linha)}
+[aria-disabled=true]{opacity:.6;cursor:progress}
+.falha{margin-top:8px;font-size:15px;font-weight:600;color:var(--erro)}
+.texto{margin-top:10px;color:var(--apoio);max-width:46ch}
+#lendo>li{padding-block:20px 22px;border-bottom:1px solid var(--linha)}
+#lendo>li:last-child{border:0}
+.nome{display:flex;gap:8px;justify-content:space-between}
+.nome h3{font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.nome p{margin-top:2px;color:var(--apoio);overflow-wrap:anywhere}
+.lapis{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-8px -10px 0 0;border:0;border-radius:12px;background:none;color:var(--apoio)}
+.lapis:hover{background:var(--campo);color:var(--tinta)}
+.quanto{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:10px}
+.quanto b{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.quanto span{font-size:15px;color:var(--apoio)}
+/* o livro deitado: o corte das páginas, com a fita marcando onde parou */
+.corte{position:relative;height:30px;margin:6px 0 22px;border-block:4px solid var(--capa);border-left:10px solid var(--capa);border-radius:5px 0 0 5px;background:repeating-linear-gradient(var(--papel) 0 2px,var(--linha) 2px 3px)}
+.corte i{position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--capa);transition:width .4s cubic-bezier(.23,1,.32,1)}
+.corte u{position:absolute;top:-4px;left:clamp(0px,calc(var(--p) - 5px),calc(100% - 10px));width:10px;height:44px;background:var(--fita);clip-path:polygon(0 0,100% 0,100% 100%,50% 84%,0 100%);transition:left .4s cubic-bezier(.23,1,.32,1)}
+.pagina{display:flex;align-items:center;gap:8px}
+.pagina label{font-weight:600}
+.pagina input{width:78px;height:48px;padding:0 10px;border:1.5px solid var(--borda);border-radius:12px;background:var(--papel);font-size:18px;font-weight:700;text-align:center}
+.pagina span{flex:1;white-space:nowrap}
+.pagina button{padding-inline:16px}
+
+#terminados{margin-top:8px}
+#terminados li{border-bottom:1px solid var(--linha)}
+#terminados button{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 6px 10px 0;border:0;background:none;text-align:left}
+#terminados button:hover{background:var(--campo)}
+#terminados i{flex:none;width:12px;height:44px;border-radius:3px;background:var(--capa)}
+#terminados div{flex:1}
+#terminados .serifa{font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+#terminados p+p{font-size:15px;color:var(--apoio);overflow-wrap:anywhere}
+#terminados time{font-size:15px;color:var(--apoio);white-space:nowrap}
+#onde{margin-top:28px;font-size:14px;color:var(--apoio)}
+#aviso{display:grid;gap:12px;justify-items:start;margin-top:20px;padding:16px;border-radius:12px;background:var(--campo)}
+#aviso button{background:var(--papel)}
+
+/* cadastro */
+dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:12px 20px 32px;border:0;background:var(--papel);color:var(--tinta);overflow-y:auto}
+dialog::backdrop{background:#04151abf}
+dialog .cabeca{flex-wrap:nowrap;min-height:48px}
+dialog form{display:grid;gap:18px;margin-top:14px}
+.rotulo,legend{display:block;padding:0;margin-bottom:6px;font-weight:600}
+.rotulo small{font-size:inherit;font-weight:450;color:var(--apoio)}
+.campo{width:100%;height:52px;padding:0 14px;border:1.5px solid var(--borda);border-radius:12px;background:var(--papel);font-size:17px;font-weight:600;appearance:none}
+.campo[aria-invalid],.pagina [aria-invalid]{border-color:var(--erro)}
+.opcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opcoes label{position:relative;display:grid;place-items:center;min-height:52px;padding:6px;border-radius:12px;background:var(--campo);font-weight:600;cursor:pointer}
+.opcoes label:has(:checked){background:var(--acao);color:var(--sobre-acao)}
+.opcoes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.acoes{display:flex;flex-wrap:wrap;gap:8px}
+.acoes .botao{flex:1;min-height:54px}
+#apagar{min-height:54px;color:var(--erro)}
+
+#recado{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:2;width:fit-content;max-width:min(460px,100% - 32px);margin-inline:auto;display:flex;align-items:center;gap:8px;padding:5px 8px 5px 18px;border-radius:14px;background:var(--tinta);color:var(--papel);box-shadow:0 8px 24px #0004}
+#recado span{padding-block:10px;overflow-wrap:anywhere}
+#recado:has(button[hidden]){padding-right:18px}
+#recado button{min-height:44px;padding-inline:12px;border:0;border-radius:10px;background:none;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#recado :focus-visible{outline-color:currentColor}
+
+@media(min-width:600px){
+  dialog{width:min(100% - 40px,500px);height:fit-content;max-height:calc(100% - 40px);margin:auto;padding:20px 28px 28px;border-radius:18px}
+}
+@media(min-width:900px){
+  .dentro{padding-inline:32px}
+  #estante{padding-block:16px 40px}
+  .topo{display:flex;align-items:center;gap:24px}
+  claude-header{flex:1}.ano{order:-1;margin:0 0 0 -10px}
+  .topo claude-header{order:-2;flex:none}
+  .parede{display:grid;grid-template-columns:minmax(260px,.55fr) minmax(0,1fr);gap:48px;align-items:end;margin-top:12px}
+  #placar{margin-top:0;font-size:52px}
+  #lombadas{--r:204px;--e:1.3;margin-top:0;gap:0 6px}
+  #lombadas span{font-size:15px}
+  .colunas{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:64px;align-items:start;padding-top:40px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.botao:active{transform:none}}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-antes" viewBox="0 0 24 24"><path d="m14.500 6-6 6 6 6"/></symbol>
+  <symbol id="i-depois" viewBox="0 0 24 24"><path d="m9.500 6 6 6-6 6"/></symbol>
+  <symbol id="i-lapis" viewBox="0 0 24 24"><path d="M5 19l.8-3.800L16 5l3 3L8.800 18.200zM13.500 7.500l3 3"/></symbol>
+  <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
+
+<header id="estante">
+  <div class="dentro">
+    <div class="topo">
+      <claude-header><h1>Controle de leitura</h1></claude-header>
+      <div class="ano">
+        <button type="button" id="antes" aria-label="Ano anterior"><svg aria-hidden="true"><use href="#i-antes"/></svg></button>
+        <b id="ano" aria-live="polite"></b>
+        <button type="button" id="depois" aria-label="Próximo ano"><svg aria-hidden="true"><use href="#i-depois"/></svg></button>
+      </div>
+    </div>
+    <div class="parede">
+      <div>
+        <p id="placar" class="serifa">Abrindo…</p>
+        <p id="ritmo" role="status"></p>
+        <button type="button" class="claro" id="mudar-meta" hidden>Mudar meta</button>
+        <form id="form-meta" novalidate autocomplete="off" hidden>
+          <label for="meta" id="rotulo-meta"></label>
+          <div><input id="meta" type="text" inputmode="numeric" maxlength="3" aria-describedby="e-meta"><button type="submit" class="principal">Salvar meta</button><button type="button" class="claro" id="cancelar-meta" hidden>Cancelar</button></div>
+          <p class="falha" id="e-meta" role="alert" hidden></p>
+        </form>
+      </div>
+      <ul id="lombadas" role="img" aria-label="Estante do ano"></ul>
+    </div>
+  </div>
+</header>
+
+<main class="dentro">
+  <div id="aviso" role="status" hidden><p id="aviso-texto"></p><button type="button" class="discreto" id="testar" hidden>Testar sem salvar</button></div>
+  <div class="colunas">
+    <section aria-labelledby="t-lendo">
+      <div class="cabeca"><h2 id="t-lendo" tabindex="-1">Lendo agora</h2><button type="button" class="botao" id="novo">Adicionar livro</button></div>
+      <p class="texto" id="sem-lendo" hidden></p>
+      <ul id="lendo"></ul>
+    </section>
+    <section aria-labelledby="t-terminados">
+      <h2 id="t-terminados" tabindex="-1">Terminados</h2>
+      <p class="texto" id="resumo" hidden></p>
+      <ul id="terminados"></ul>
+      <p id="onde"></p>
+    </section>
+  </div>
+</main>
+
+<dialog id="ficha" aria-labelledby="t-ficha">
+  <div class="cabeca"><h2 id="t-ficha">Adicionar livro</h2><button type="button" class="lapis" id="fechar" style="margin-top:0" aria-label="Fechar"><svg aria-hidden="true"><use href="#i-fechar"/></svg></button></div>
+  <form id="form" novalidate autocomplete="off">
+    <div><label class="rotulo" for="titulo">Título</label><input class="campo" id="titulo" maxlength="160" aria-describedby="e-titulo"><p class="falha" id="e-titulo" hidden></p></div>
+    <div><label class="rotulo" for="autor">Autor <small>(opcional)</small></label><input class="campo" id="autor" maxlength="120"></div>
+    <div><label class="rotulo" for="paginas">Número de páginas</label><input class="campo" id="paginas" type="text" inputmode="numeric" maxlength="6" aria-describedby="e-paginas"><p class="falha" id="e-paginas" hidden></p></div>
+    <fieldset><legend>Situação</legend>
+      <div class="opcoes"><label><input type="radio" name="estado" id="s-lendo" value="lendo" checked>Estou lendo</label><label><input type="radio" name="estado" id="s-terminado" value="terminado">Já terminei</label></div>
+    </fieldset>
+    <div id="bloco-pagina"><label class="rotulo" for="pagina">Página em que estou <small>(vazio se não comecei)</small></label><input class="campo" id="pagina" type="text" inputmode="numeric" maxlength="6" aria-describedby="e-pagina"><p class="falha" id="e-pagina" hidden></p></div>
+    <div id="bloco-data" hidden><label class="rotulo" for="data">Terminei em</label><input class="campo" id="data" type="date" aria-describedby="e-data"><p class="falha" id="e-data" hidden></p></div>
+    <div><div class="acoes"><button type="submit" class="botao" id="salvar">Adicionar livro</button><button type="button" class="discreto" id="apagar" hidden>Apagar</button></div><p class="falha" id="e-salvar" role="alert" hidden></p></div>
+  </form>
+</dialog>
+
+<div id="recado" hidden><span id="recado-texto" role="status"></span><button type="button" id="desfazer" hidden>Desfazer</button></div>
+
+<script>
+{
+/* regras: funções puras */
+const MAX_PAGINAS = 20000, MAX_META = 999;
+// Texto digitado -> número inteiro, ou null se estiver fora do intervalo.
+function lerInteiro(texto, min, max) {
+  const t = String(texto).trim();
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(t)) return null;
+  const n = Number(t.replace(/\./g, ''));
+  return n >= min && n <= max ? n : null;
+}
+// Arredonda para baixo: 100% só aparece quando o livro realmente acabou.
+const porcento = l => l.terminadoEm ? 100 : Math.floor(l.pagina * 100 / l.paginas);
+function dataValida(t) {
+  if (!/^(19|20)\d\d-\d\d-\d\d$/.test(t)) return false;
+  const [a, m, d] = t.split('-').map(Number), x = new Date(a, m - 1, d);
+  return x.getMonth() === m - 1 && x.getDate() === d;
+}
+const texto = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const terminadosEm = (livros, ano) => livros.filter(l => l.terminadoEm && l.terminadoEm.startsWith(ano + '-'))
+  .sort((a, b) => a.terminadoEm < b.terminadoEm ? -1 : a.terminadoEm > b.terminadoEm ? 1 : (a.criadoEm || 0) - (b.criadoEm || 0));
+const plural = (n, um, varios) => n.toLocaleString('pt-BR') + ' ' + (n === 1 ? um : varios);
+function ritmo(meta, feitos, ano, hoje) {
+  const falta = meta - feitos, [a, m, d] = hoje.split('-').map(Number);
+  if (falta <= 0) return falta ? `Meta batida, com ${plural(-falta, 'livro', 'livros')} a mais.` : 'Meta batida.';
+  const livros = plural(falta, 'livro', 'livros');
+  if (ano < a) return `${falta === 1 ? 'Faltou' : 'Faltaram'} ${livros} para a meta.`;
+  const inicio = ano > a ? Date.UTC(ano, 0, 1) : Date.UTC(a, m - 1, d);
+  const dias = (Date.UTC(ano + 1, 0, 1) - inicio) / 864e5, cada = Math.floor(dias / falta);
+  const comeco = `${falta === 1 ? 'Falta' : 'Faltam'} ${livros}`;
+  return falta === 1 || cada < 2 ? `${comeco} e ${plural(dias, 'dia', 'dias')} para o ano acabar.` : `${comeco}. Dá para chegar terminando um a cada ${cada} dias.`;
+}
+function valido(r) {
+  const int = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  if (r?.tipo === 'meta') return int(r.ano, 1900, 2199) && int(r.livros, 1, MAX_META);
+  return r?.tipo === 'livro' && typeof r.titulo === 'string' && !!r.titulo.trim() && int(r.paginas, 1, MAX_PAGINAS) && int(r.pagina, 0, r.paginas)
+    && (r.terminadoEm === null || (typeof r.terminadoEm === 'string' && dataValida(r.terminadoEm)));
+}
+/* fim das regras */
+
+const $ = id => document.getElementById(id);
+const CAPAS = ['#f5bd45', '#8fc9ea', '#f3a9bb', '#94d3b6', '#dccba6', '#c0b6f0'];
+const hoje = () => texto(new Date()), anoHoje = () => new Date().getFullYear();
+const capa = l => CAPAS[Number.isInteger(l.cor) ? Math.abs(l.cor) % CAPAS.length : 0];
+function no(tag, props, ...filhos) { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; }
+function icone(nome) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
+  u.setAttribute('href', '#i-' + nome); s.setAttribute('aria-hidden', 'true'); s.append(u);
+  return s;
+}
+
+let registros = new Map(), guarda = null, pronto = false;
+let atual = anoHoje(), ano = atual, mudandoMeta = false, editando = null, idNovo = null;
+const ocupados = new Set(), rascunhos = {};
+const livros = () => [...registros.values()].filter(r => r.tipo === 'livro');
+const metaDe = a => registros.get('meta-' + a)?.livros || 0;
+
+/* ---------- estante ---------- */
+let desenhada = '', vistos = null;
+function desenharEstante(feitos, meta) {
+  const chave = JSON.stringify([ano, meta, pronto, feitos.map(l => [l.id, l.titulo, l.paginas, l.cor])]);
+  if (chave === desenhada) return;
+  desenhada = chave;
+  const MOSTRA = 36, LUGARES = 24;
+  const visiveis = feitos.slice(-MOSTRA), antes = feitos.length - visiveis.length;
+  const faltam = meta ? Math.max(0, meta - feitos.length) : Math.max(0, 8 - feitos.length);
+  const vagas = Math.min(faltam, Math.max(6, LUGARES - visiveis.length)), depois = faltam - vagas;
+  const item = (classe, estilo, ...f) => { const s = no('span', { className: classe }, ...f); for (const k in estilo) s.style.setProperty(k, estilo[k]); return no('li', {}, s); };
+  const mais = n => item('mais', { '--h': '64%' }, '+' + n);
+  $('lombadas').replaceChildren(
+    ...(antes ? [mais(antes)] : []),
+    ...visiveis.map(l => item(vistos && !vistos.has(l.id) ? 'novo' : '', {
+      '--capa': capa(l), '--l': Math.round(26 + Math.min(l.paginas, 900) / 900 * 24), '--h': 78 + (l.paginas * 7 + l.titulo.length * 5) % 19 + '%',
+    }, no('em', { textContent: l.titulo }))),
+    ...Array.from({ length: vagas }, (_, i) => item('vazio', { '--h': [82, 90, 78, 86][i % 4] + '%' })),
+    ...(depois ? [mais(depois)] : []));
+  if (pronto) vistos = new Set(livros().filter(l => l.terminadoEm).map(l => l.id));
+  $('lombadas').setAttribute('aria-label', `Estante de ${ano}: ${plural(feitos.length, 'livro terminado', 'livros terminados')}${meta ? `, meta de ${meta}` : ''}`);
+}
+function desenharMeta(feitos, meta) {
+  $('ano').textContent = ano;
+  $('antes').disabled = ano <= 1950;
+  $('depois').disabled = ano > atual;
+  if (!pronto) return;
+  $('placar').textContent = meta ? `${feitos.length} de ${plural(meta, 'livro', 'livros')}` : feitos.length ? plural(feitos.length, 'livro lido', 'livros lidos') : `Sua estante de ${ano}`;
+  $('ritmo').textContent = meta ? ritmo(meta, feitos.length, ano, hoje()) : '';
+  $('ritmo').hidden = !meta;
+  const abrir = !meta || mudandoMeta;
+  $('form-meta').hidden = !abrir; $('mudar-meta').hidden = abrir; $('cancelar-meta').hidden = !meta;
+  $('rotulo-meta').textContent = ano < atual ? `Qual era a sua meta para ${ano}?` : `Quantos livros você quer ler em ${ano}?`;
+}
+
+/* ---------- lendo agora ---------- */
+// Cada cartão é criado uma vez e só atualizado depois: o campo em uso nunca é refeito.
+const cartoes = new Map();
+function criarCartao(id) {
+  const c = { id }, idCampo = 'p-' + id;
+  c.titulo = no('h3', { className: 'serifa' }); c.autor = no('p');
+  c.editar = no('button', { type: 'button', className: 'lapis' }, icone('lapis'));
+  c.pct = no('b'); c.falta = no('span');
+  c.corte = no('div', { className: 'corte' }, no('i'), no('u'));
+  c.corte.setAttribute('role', 'progressbar'); c.corte.setAttribute('aria-valuemin', 0); c.corte.setAttribute('aria-valuemax', 100);
+  c.campo = no('input', { id: idCampo, type: 'text', inputMode: 'numeric', maxLength: 6, autocomplete: 'off' });
+  c.campo.setAttribute('aria-describedby', 'e-' + idCampo);
+  c.de = no('span');
+  c.salvar = no('button', { type: 'submit', className: 'botao', textContent: 'Salvar' });
+  c.fim = no('button', { type: 'button', className: 'discreto', textContent: 'Terminei' });
+  c.falha = no('p', { id: 'e-' + idCampo, className: 'falha', hidden: true }); c.falha.setAttribute('role', 'alert');
+  const form = no('form', { className: 'pagina', noValidate: true }, no('label', { htmlFor: idCampo, textContent: 'Página' }), c.campo, c.de, c.salvar, c.fim);
+  c.li = no('li', {}, no('div', { className: 'nome' }, no('div', {}, c.titulo, c.autor), c.editar), no('div', { className: 'quanto' }, c.pct, c.falta), c.corte, form, c.falha);
+  c.editar.addEventListener('click', () => abrirFicha(id));
+  c.campo.addEventListener('focus', () => c.campo.select());
+  c.campo.addEventListener('input', () => { rascunhos[id] = c.campo.value; erroCartao(c, ''); botoesCartao(c); });
+  // Saiu sem digitar nada: volta a mostrar a página salva.
+  c.campo.addEventListener('blur', () => { if (!c.campo.value.trim()) { delete rascunhos[id]; atualizarCartao(c, registros.get(id)); } });
+  form.addEventListener('submit', e => { e.preventDefault(); salvarPagina(c); });
+  c.fim.addEventListener('click', () => mudarPagina(c, registros.get(id).paginas));
+  return c;
+}
+function erroCartao(c, t) { c.falha.textContent = t; c.falha.hidden = !t; t ? c.campo.setAttribute('aria-invalid', 'true') : c.campo.removeAttribute('aria-invalid'); }
+function botoesCartao(c) {
+  const l = registros.get(c.id), mudou = c.id in rascunhos && rascunhos[c.id].trim() !== '' && rascunhos[c.id].trim() !== String(l?.pagina);
+  c.salvar.hidden = !mudou; c.fim.hidden = mudou;
+}
+function atualizarCartao(c, l) {
+  if (!l) return;
+  const p = porcento(l), falta = l.paginas - l.pagina, autor = String(l.autor || '');
+  c.titulo.textContent = l.titulo; c.autor.textContent = autor; c.autor.hidden = !autor;
+  c.editar.setAttribute('aria-label', 'Editar ' + l.titulo);
+  c.fim.setAttribute('aria-label', 'Terminei ' + l.titulo);
+  c.pct.textContent = p + '%';
+  c.falta.textContent = l.pagina ? (falta === 1 ? 'Falta 1 página' : `Faltam ${plural(falta, 'página', 'páginas')}`) : 'Ainda não comecei';
+  c.li.style.setProperty('--capa', capa(l)); c.li.style.setProperty('--p', l.pagina * 100 / l.paginas + '%');
+  c.corte.setAttribute('aria-valuenow', p); c.corte.setAttribute('aria-label', 'Progresso de ' + l.titulo);
+  c.de.textContent = 'de ' + l.paginas.toLocaleString('pt-BR');
+  if (!(c.id in rascunhos) && c.campo.value !== String(l.pagina)) c.campo.value = l.pagina;
+  if (c.id in rascunhos && c.campo.value !== rascunhos[c.id]) c.campo.value = rascunhos[c.id];
+  botoesCartao(c);
+}
+function desenharLendo() {
+  const lista = livros().filter(l => !l.terminadoEm).sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0)), ids = new Set(lista.map(l => l.id));
+  for (const [id, c] of cartoes) if (!ids.has(id)) { c.li.remove(); cartoes.delete(id); }
+  lista.forEach((l, i) => {
+    if (!cartoes.has(l.id)) cartoes.set(l.id, criarCartao(l.id));
+    const c = cartoes.get(l.id);
+    atualizarCartao(c, l);
+    if ($('lendo').children[i] !== c.li) $('lendo').insertBefore(c.li, $('lendo').children[i] || null);
+  });
+  $('sem-lendo').hidden = !pronto || lista.length > 0;
+  $('sem-lendo').textContent = livros().length ? 'Nenhum livro em andamento. Adicione o próximo.' : 'Adicione o livro que você está lendo. Depois é só trocar o número da página para ver quanto falta.';
+}
+
+/* ---------- terminados ---------- */
+function desenharTerminados(feitos) {
+  const foco = document.activeElement?.closest?.('#terminados button')?.dataset.id;
+  $('t-terminados').textContent = 'Terminados em ' + ano;
+  $('resumo').hidden = !pronto;
+  $('resumo').textContent = feitos.length ? `${plural(feitos.length, 'livro', 'livros')}, ${plural(feitos.reduce((s, l) => s + l.paginas, 0), 'página', 'páginas')}` : 'Os livros que você terminar aparecem aqui e na estante.';
+  $('terminados').replaceChildren(...[...feitos].reverse().map(l => {
+    const [a, m, d] = l.terminadoEm.split('-');
+    const quando = no('time', { dateTime: l.terminadoEm, textContent: new Date(a, m - 1, d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '') });
+    const b = no('button', { type: 'button' }, no('i'), no('div', {}, no('p', { className: 'serifa', textContent: l.titulo }), no('p', { textContent: (l.autor ? l.autor + ', ' : '') + plural(l.paginas, 'página', 'páginas') })), quando);
+    b.dataset.id = l.id; b.style.setProperty('--capa', capa(l)); b.title = 'Editar';
+    return no('li', {}, b);
+  }));
+  if (foco) $('terminados').querySelector(`[data-id="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+}
+function desenhar() {
+  const feitos = terminadosEm(livros(), ano), meta = metaDe(ano);
+  desenharMeta(feitos, meta); desenharEstante(feitos, meta); desenharLendo(); desenharTerminados(feitos);
+}
+
+/* ---------- mensagens ---------- */
+let relogio, aoDesfazer = null;
+function recado(t, desfazer) {
+  clearTimeout(relogio);
+  $('recado-texto').textContent = t;
+  $('desfazer').hidden = !desfazer; aoDesfazer = desfazer || null;
+  $('recado').hidden = false;
+  relogio = setTimeout(() => { $('recado').hidden = true; }, desfazer ? 8000 : 3500);
+}
+$('desfazer').addEventListener('click', () => { const f = aoDesfazer; aoDesfazer = null; $('recado').hidden = true; f?.(); });
+function avisar(t, testar) { $('aviso').hidden = !t; $('aviso-texto').textContent = t || ''; $('testar').hidden = !testar; }
+function falha(campo, t) {
+  const p = $('e-' + campo); p.textContent = t || ''; p.hidden = !t;
+  if ($(campo)?.matches('input')) t ? $(campo).setAttribute('aria-invalid', 'true') : $(campo).removeAttribute('aria-invalid');
+}
+const SEM_DADOS = 'Ainda não foi salvo: seus dados não abriram. Tente de novo em instantes.';
+const porque = erro => erro?.code === 'quota_exceeded' ? 'Não salvou: o espaço do app está cheio.' : 'Não salvou. Confira a internet e tente de novo.';
+
+/* ---------- onde os dados ficam ---------- */
+let aoAbrir = null;
+function receber(lista) {
+  registros = new Map(lista.filter(valido).map(r => [r.id, r]));
+  pronto = true;
+  desenhar();
+  aoAbrir?.(); aoAbrir = null;
+}
+function guardaLocal() {
+  const CHAVE = 'controle-de-leitura-v1';
+  const ler = () => JSON.parse(localStorage.getItem(CHAVE) || '[]');
+  const gravar = l => { localStorage.setItem(CHAVE, JSON.stringify(l)); receber(l); };
+  receber(ler());
+  addEventListener('storage', e => { if (e.key === CHAVE) receber(ler()); });
+  guarda = {
+    por: async (id, r) => gravar([...ler().filter(x => x.id !== id), { ...r, id }]),
+    tirar: async id => gravar(ler().filter(x => x.id !== id)),
+  };
+  $('onde').textContent = 'Seus dados ficam salvos só neste navegador.';
+}
+function semDados(t) {
+  guarda = null;
+  if (!pronto) $('placar').textContent = 'Sua estante';
+  avisar(t, !pronto);
+}
+$('testar').addEventListener('click', () => {
+  guarda = { por: async () => {}, tirar: async () => {} };
+  receber([]);
+  avisar('Modo de teste: nada do que você digitar aqui será salvo.');
+});
+async function iniciar() {
+  desenhar();
+  // Aberto como página própria, fora do Claude.
+  if (!window.claude?.use && self === top) {
+    try { guardaLocal(); } catch { semDados('Este navegador não deixou abrir os dados salvos. Confira se o armazenamento de sites está liberado.'); }
+    return;
+  }
+  const FALHOU = 'Não consegui abrir seus livros salvos. Nada foi apagado. Entre na sua conta do Claude e abra o app de novo.';
+  const demora = setTimeout(() => avisar('Está demorando para abrir seus livros. Confira sua internet; eles aparecem assim que a conexão voltar.'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const id = await user?.id();
+    if (!db || !id) { clearTimeout(demora); return semDados(FALHOU); }
+    const colecao = db.collection('data/users/' + id);
+    guarda = { por: (id, r) => colecao.doc(id).set(r), tirar: id => colecao.doc(id).delete() };
+    $('onde').textContent = 'Seus dados ficam salvos na sua conta do Claude e só você vê.';
+    colecao.onSnapshot(s => {
+      const confirmado = !s.metadata.fromCache;
+      if (confirmado) { clearTimeout(demora); avisar(''); }
+      // Uma cópia vazia ainda não confirmada não quer dizer que não há livros.
+      if (confirmado || s.docs.length) receber(s.docs.map(d => ({ ...d.data(), id: d.id })));
+    }, () => { clearTimeout(demora); semDados(FALHOU); });
+  } catch { clearTimeout(demora); semDados(FALHOU); }
+}
+// Uma gravação por vez em cada registro. `dados` null apaga.
+async function gravar(id, dados) {
+  if (!guarda || !pronto) throw { message: SEM_DADOS, semDados: true };
+  if (ocupados.has(id)) return false;
+  ocupados.add(id);
+  try {
+    if (dados) await guarda.por(id, dados); else await guarda.tirar(id);
+    dados ? registros.set(id, { ...dados, id }) : registros.delete(id);
+  } finally { ocupados.delete(id); }
+  desenhar();
+  return true;
+}
+const semId = ({ id, ...dados }) => dados;
+const mensagem = e => e.semDados ? SEM_DADOS : porque(e);
+function voltar(velho, frase) {
+  const tentar = async () => { try { await gravar(velho.id, semId(velho)); recado(frase); } catch { recado('Não consegui desfazer. Tente de novo.', tentar); } };
+  return tentar;
+}
+
+/* ---------- atualizar a página ---------- */
+function salvarPagina(c) {
+  const l = registros.get(c.id), n = lerInteiro(c.campo.value, 0, l.paginas);
+  if (n === null) { erroCartao(c, `Digite um número de 0 a ${l.paginas.toLocaleString('pt-BR')}.`); return c.campo.focus(); }
+  mudarPagina(c, n);
+}
+async function mudarPagina(c, n) {
+  const velho = registros.get(c.id), acabou = n === velho.paginas;
+  for (const b of [c.salvar, c.fim]) b.setAttribute('aria-disabled', 'true');
+  try {
+    const digitado = rascunhos[c.id];
+    if (await gravar(c.id, { ...semId(velho), pagina: n, terminadoEm: acabou ? hoje() : null })) {
+      if (rascunhos[c.id] === digitado) delete rascunhos[c.id];
+      erroCartao(c, '');
+      if (acabou) { festejar(velho); $('t-lendo').focus({ preventScroll: true }); }
+      else { atualizarCartao(c, registros.get(c.id)); c.campo.blur(); recado(`${velho.titulo}: página ${n.toLocaleString('pt-BR')} salva`, voltar(velho, 'Página anterior de volta')); }
+    }
+  } catch (e) { erroCartao(c, mensagem(e)); }
+  for (const b of [c.salvar, c.fim]) b.removeAttribute('aria-disabled');
+}
+function festejar(velho) {
+  const meta = metaDe(atual), n = terminadosEm(livros(), atual).length;
+  recado(`${velho.titulo} terminado${meta ? `: ${n} de ${meta} na meta` : ''}`, voltar(velho, 'Livro de volta em Lendo agora'));
+}
+
+/* ---------- cadastro e edição ---------- */
+const estado = () => $('form').elements.estado.value;
+function trocarEstado() { $('bloco-pagina').hidden = estado() !== 'lendo'; $('bloco-data').hidden = estado() === 'lendo'; }
+function abrirFicha(id, campos) {
+  const l = registros.get(id);
+  editando = l ? id : null; idNovo = null;
+  for (const f of ['titulo', 'paginas', 'pagina', 'data', 'salvar']) falha(f, '');
+  const v = campos || { titulo: l?.titulo || '', autor: l?.autor || '', paginas: l?.paginas || '', pagina: l && !l.terminadoEm ? l.pagina || '' : '', data: l?.terminadoEm || hoje(), estado: l?.terminadoEm ? 'terminado' : 'lendo' };
+  for (const f of ['titulo', 'autor', 'paginas', 'pagina', 'data']) $(f).value = v[f];
+  $(v.estado === 'terminado' ? 's-terminado' : 's-lendo').checked = true;
+  $('data').max = hoje();
+  $('t-ficha').textContent = l ? 'Editar livro' : 'Adicionar livro';
+  $('salvar').textContent = l ? 'Salvar alterações' : 'Adicionar livro';
+  $('apagar').hidden = !l;
+  trocarEstado();
+  $('ficha').showModal();
+  $('ficha').scrollTop = 0;
+  if (!l) $('titulo').focus();
+}
+$('novo').addEventListener('click', () => abrirFicha(null));
+$('fechar').addEventListener('click', () => $('ficha').close());
+$('terminados').addEventListener('click', e => { const b = e.target.closest('button'); if (b) abrirFicha(b.dataset.id); });
+$('form').addEventListener('change', e => { if (e.target.name === 'estado') trocarEstado(); });
+$('form').addEventListener('input', e => { if ($('e-' + e.target.id)) falha(e.target.id, ''); });
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('salvar').getAttribute('aria-disabled')) return;
+  const titulo = $('titulo').value.trim(), autor = $('autor').value.trim(), paginas = lerInteiro($('paginas').value, 1, MAX_PAGINAS);
+  const lendo = estado() === 'lendo', digitada = $('pagina').value.trim(), data = $('data').value;
+  const pagina = !lendo ? paginas : digitada ? lerInteiro(digitada, 0, paginas || MAX_PAGINAS) : 0;
+  const erros = {
+    titulo: titulo ? '' : 'Digite o título.',
+    paginas: paginas ? '' : 'Digite quantas páginas o livro tem, de 1 a 20.000.',
+    pagina: lendo && pagina === null ? (paginas ? `Digite um número de 0 a ${paginas.toLocaleString('pt-BR')}.` : 'Digite só o número da página.') : '',
+    data: lendo || (dataValida(data) && data <= hoje()) ? '' : 'Escolha o dia em que terminou, até hoje.',
+  };
+  for (const f in erros) falha(f, erros[f]);
+  falha('salvar', '');
+  const primeiro = Object.keys(erros).find(f => erros[f]);
+  if (primeiro) return $(primeiro).focus();
+  const velho = editando && registros.get(editando);
+  // Tentar de novo depois de uma falha usa o mesmo id e não duplica o livro.
+  const id = editando || (idNovo ||= 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+  const acabou = !lendo || pagina === paginas;
+  const maiorCor = Math.max(-1, ...livros().map(l => Number.isInteger(l.cor) ? l.cor : 0));
+  const dados = { tipo: 'livro', titulo, autor, paginas, pagina, cor: velho ? velho.cor ?? 0 : maiorCor + 1, criadoEm: velho?.criadoEm || Date.now(), terminadoEm: !lendo ? data : acabou ? hoje() : null };
+  $('salvar').setAttribute('aria-disabled', 'true');
+  try {
+    if (await gravar(id, dados)) {
+      delete rascunhos[id];
+      desenhar();
+      $('ficha').close();
+      recado(`${titulo} ${velho ? 'atualizado' : acabou ? 'adicionado aos terminados' + (dados.terminadoEm.startsWith(ano + '-') ? '' : ' de ' + dados.terminadoEm.slice(0, 4)) : 'adicionado'}`);
+    }
+  } catch (erro) { falha('salvar', mensagem(erro)); }
+  $('salvar').removeAttribute('aria-disabled');
+});
+$('apagar').addEventListener('click', async () => {
+  const velho = registros.get(editando);
+  if (!velho) return $('ficha').close();
+  try {
+    if (await gravar(velho.id, null)) { delete rascunhos[velho.id]; $('ficha').close(); recado(`${velho.titulo} apagado`, voltar(velho, 'Livro de volta')); }
+  } catch (e) { falha('salvar', e.semDados ? 'Não apagou: seus dados não estão disponíveis agora.' : 'Não apagou. Confira a internet e tente de novo.'); }
+});
+
+/* ---------- meta e ano ---------- */
+$('mudar-meta').addEventListener('click', () => { mudandoMeta = true; $('meta').value = metaDe(ano); desenhar(); $('meta').focus(); $('meta').select(); });
+$('cancelar-meta').addEventListener('click', () => { mudandoMeta = false; falha('meta', ''); desenhar(); $('mudar-meta').focus(); });
+$('meta').addEventListener('input', () => falha('meta', ''));
+$('form-meta').addEventListener('submit', async e => {
+  e.preventDefault();
+  const n = lerInteiro($('meta').value, 1, MAX_META), a = ano;
+  if (!n) { falha('meta', 'Digite um número de 1 a 999.'); return $('meta').focus(); }
+  try {
+    if (await gravar('meta-' + a, { tipo: 'meta', ano: a, livros: n })) { mudandoMeta = false; $('meta').value = ''; desenhar(); $('mudar-meta').focus({ preventScroll: true }); recado(`Meta de ${a}: ${plural(n, 'livro', 'livros')}`); }
+  } catch (erro) { falha('meta', mensagem(erro)); }
+});
+function verAno(a) { ano = a; mudandoMeta = false; $('meta').value = ''; falha('meta', ''); desenhar(); }
+$('antes').addEventListener('click', () => verAno(ano - 1));
+$('depois').addEventListener('click', () => verAno(ano + 1));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  const agora = anoHoje();
+  if (agora !== atual) { const seguia = ano === atual; atual = agora; if (seguia) return verAno(agora); }
+  desenhar();
+});
+
+/* Se uma versão nova da página entrar no ar, o que estava sendo digitado volta. */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({
+  ano, mudandoMeta, meta: $('meta').value, rascunhos: { ...rascunhos },
+  ficha: $('ficha').open ? { id: editando, titulo: $('titulo').value, autor: $('autor').value, paginas: $('paginas').value, pagina: $('pagina').value, data: $('data').value, estado: estado() } : null,
+}));
+function comecar(d) {
+  if (d?.ano) { ano = d.ano; mudandoMeta = !!d.mudandoMeta; $('meta').value = d.meta || ''; Object.assign(rascunhos, d.rascunhos); }
+  if (d?.ficha) {
+    // Editar precisa do livro carregado; espera os dados chegarem.
+    aoAbrir = () => { if (!d.ficha.id || registros.has(d.ficha.id)) abrirFicha(d.ficha.id, d.ficha); };
+  }
+  iniciar();
+}
+hot?.ready ? hot.ready(comecar) : comecar(hot?.data);
+}
+</script>
+</body>
+</html>
