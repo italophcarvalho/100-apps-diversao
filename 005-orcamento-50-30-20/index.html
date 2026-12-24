@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Orçamento 50/30/20</title>
+<meta name="claude:search" content="Calculadora de orçamento pessoal em português. A pessoa digita a renda do mês e vê a divisão 50/30/20 entre contas fixas, desejos e guardar, em três blocos coloridos proporcionais que se enchem conforme ela anota o que gastou de verdade. Tem troca de mês, edição e desfazer, e foi feita para celular. Também: budget planner, regra 50/30/20, planejamento financeiro, finanças pessoais.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@450;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --papel:light-dark(#fff,#131416);--tinta:light-dark(#14161a,#f3f4f5);--apoio:light-dark(#5a5f68,#a9adb5);
+  --campo:light-dark(#f1f2f3,#222427);--linha:light-dark(#dfe1e4,#303338);
+  --acao:light-dark(#14161a,#f3f4f5);--sobre-acao:light-dark(#fff,#14161a);--erro:light-dark(#b3261e,#ff9a92);
+  --fixas:light-dark(#5b9dff,#2c69c6);--fixas-2:light-dark(#dce9ff,#1c2a42);--fixas-3:light-dark(#4a8df2,#255bb0);
+  --desejos:light-dark(#ff8a4c,#b34e18);--desejos-2:light-dark(#ffe2d3,#40261a);--desejos-3:light-dark(#f57a39,#9c4212);
+  --guardar:light-dark(#1fbf8a,#187a56);--guardar-2:light-dark(#cff3e5,#16352a);--guardar-3:light-dark(#12ae7b,#136b4a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--papel);color:var(--tinta);font:450 16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,fieldset{margin:0;padding:0;border:0}
+ul{list-style:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+svg{display:block;width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible,label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.pagina{width:min(100%,1160px);margin:auto;padding:12px 20px 112px}
+claude-header{display:flex;align-items:center;min-height:44px;padding:0}
+h1{font-size:18px;font-weight:700;line-height:1.2}
+.mes{display:flex;align-items:center;justify-content:space-between;margin:4px -10px 0}
+.mes b{font-weight:600}
+.mes button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:none}
+.mes button:hover:not(:disabled){background:var(--campo)}
+.mes button:disabled{opacity:.3;cursor:default}
+
+.renda{margin-top:16px}
+.renda label{font-weight:600}
+.renda .grande{display:flex;align-items:baseline;gap:10px;border-bottom:2px solid var(--tinta)}
+.renda .grande:focus-within{box-shadow:0 2px 0 var(--tinta)}
+.renda .grande span{font-size:22px;color:var(--apoio)}
+#renda{flex:1;height:68px;padding:0;border:0;outline:0;background:none;font-size:clamp(38px,11vw,56px);font-weight:700;letter-spacing:-.035em}
+input::placeholder{color:var(--apoio);opacity:.55}
+.estado{min-height:24px;margin-top:8px;font-size:15px;color:var(--apoio)}
+.falha{margin-top:8px;font-size:15px;font-weight:600;color:var(--erro)}
+.discreto{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--campo);font-weight:600}
+#sugestao{margin-top:8px}
+
+#blocos{display:grid;grid-template-rows:minmax(176px,auto) minmax(106px,auto) minmax(84px,auto);gap:2px;margin:20px -20px 0}
+#blocos li{position:relative;display:grid;align-content:space-between;gap:4px;padding:14px 20px;background:var(--vazio)}
+#blocos li>*{position:relative}
+#blocos i{position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--cor);transition:width .35s cubic-bezier(.23,1,.32,1)}
+#blocos .passou{background:repeating-linear-gradient(135deg,var(--cor) 0 8px,var(--escura) 8px 16px)}
+#blocos div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px}
+#blocos h2{font-size:18px;font-weight:700;line-height:1.3}
+#blocos h2 span{margin-left:6px;font-weight:450}
+#blocos strong{font-size:26px;font-weight:700;line-height:1.15;letter-spacing:-.025em;white-space:nowrap}
+#blocos li:first-child strong{font-size:34px}
+#blocos p{font-size:15px;white-space:nowrap}
+#blocos p.dica{white-space:normal}
+#blocos p b{display:inline-flex;align-items:center;gap:5px;font-weight:700}
+#blocos p svg{width:18px;height:18px}
+.fixas{--cor:var(--fixas);--vazio:var(--fixas-2);--escura:var(--fixas-3)}
+.desejos{--cor:var(--desejos);--vazio:var(--desejos-2);--escura:var(--desejos-3)}
+.guardar{--cor:var(--guardar);--vazio:var(--guardar-2);--escura:var(--guardar-3)}
+#total{margin-top:14px;font-weight:600}
+
+.lado{display:grid;gap:36px;margin-top:40px}
+.titulo{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.015em}
+form{display:grid;gap:16px;margin-top:16px}
+legend,.rotulo{display:block;padding:0;margin-bottom:6px;font-size:15px;font-weight:600}
+.opcoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opcoes label{position:relative;display:grid;place-items:center;min-height:52px;padding:6px;border-radius:12px;background:var(--vazio);font-weight:600;line-height:1.2;text-align:center;cursor:pointer}
+.opcoes label:has(:checked){background:var(--cor);box-shadow:inset 0 0 0 2px var(--tinta)}
+.opcoes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#exemplo{margin-top:8px;font-size:15px;color:var(--apoio)}
+.campo{display:flex;align-items:center;gap:8px;padding-inline:14px;border-radius:12px;background:var(--campo)}
+.campo:focus-within{outline:3px solid var(--tinta);outline-offset:2px}
+.campo span{color:var(--apoio)}
+.campo input{flex:1;height:54px;padding:0;border:0;outline:0;background:none;font-size:18px;font-weight:600}
+.par{display:grid;gap:16px}
+.acoes{display:flex;gap:8px}
+.botao{flex:1;min-height:54px;padding-inline:20px;border:0;border-radius:12px;background:var(--acao);color:var(--sobre-acao);font-weight:700}
+.botao:active{transform:scale(.985)}
+.botao[aria-disabled=true]{opacity:.6;cursor:progress}
+
+#listas{display:grid;gap:24px;margin-top:16px}
+#listas h3{display:flex;align-items:center;gap:8px;padding-bottom:6px;font-size:16px;font-weight:700}
+#listas h3::before{content:"";width:12px;height:12px;border-radius:4px;background:var(--cor)}
+#listas li{display:grid;grid-template-columns:minmax(0,1fr) 44px;border-top:1px solid var(--linha)}
+#listas button{min-height:52px;border:0;border-radius:10px;background:none}
+#listas button:hover{background:var(--campo)}
+#listas .item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px 6px 0;text-align:left}
+#listas .item span{overflow-wrap:anywhere;line-height:1.3}
+#listas .item b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#listas .tirar{display:grid;place-items:center;color:var(--apoio)}
+#listas .tirar:hover{color:var(--erro)}
+#vazio{margin-top:8px;color:var(--apoio);max-width:44ch}
+#aviso{display:grid;gap:12px;justify-items:start;margin-top:12px;padding:16px;border-radius:12px;background:var(--campo)}
+#aviso button{background:var(--papel)}
+#onde{font-size:14px;color:var(--apoio)}
+
+#recado{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:2;width:fit-content;max-width:min(440px,100% - 32px);margin-inline:auto;display:flex;align-items:center;gap:8px;padding:5px 8px 5px 18px;border-radius:14px;background:var(--acao);color:var(--sobre-acao);box-shadow:0 8px 24px #0004}
+#recado span{padding-block:10px;overflow-wrap:anywhere}
+#recado:has(button[hidden]){padding-right:18px}
+#recado button{min-height:44px;padding-inline:12px;border:0;border-radius:10px;background:none;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#recado :focus-visible{outline-color:currentColor}
+
+@media(min-width:480px){.par{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:900px){
+  .pagina{padding-inline:32px}
+  .colunas{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:start}
+  #blocos{grid-template-rows:minmax(200px,auto) minmax(120px,auto) minmax(84px,auto);margin-inline:0;border-radius:16px;overflow:hidden}
+  .lado{margin-top:20px}
+  .topo{display:flex;align-items:center;justify-content:space-between}
+  claude-header{flex:1}
+  .mes{order:-1;gap:8px;margin:0 24px 0 -10px}.mes b{min-width:9.5em;text-align:center}
+  .topo claude-header{order:-2;flex:none;margin-right:32px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.botao:active{transform:none}}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-antes" viewBox="0 0 24 24"><path d="m14.500 6-6 6 6 6"/></symbol>
+  <symbol id="i-depois" viewBox="0 0 24 24"><path d="m9.500 6 6 6-6 6"/></symbol>
+  <symbol id="i-tirar" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7"/></symbol>
+  <symbol id="i-certo" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4 2.800 19.500h18.400zM12 10v4M12 16.800h.01"/></symbol>
+</svg>
+
+<div class="pagina">
+  <div class="topo">
+    <claude-header><h1>Orçamento 50/30/20</h1></claude-header>
+    <div class="mes">
+      <button type="button" id="antes" aria-label="Mês anterior"><svg aria-hidden="true"><use href="#i-antes"/></svg></button>
+      <b id="nome-mes" aria-live="polite"></b>
+      <button type="button" id="depois" aria-label="Próximo mês"><svg aria-hidden="true"><use href="#i-depois"/></svg></button>
+    </div>
+  </div>
+  <div id="aviso" role="status" hidden><p id="aviso-texto"></p><button type="button" class="discreto" id="testar" hidden>Testar sem salvar</button></div>
+
+  <main class="colunas">
+    <section aria-label="Divisão da renda">
+      <div class="renda">
+        <label for="renda">Sua renda do mês</label>
+        <div class="grande"><span aria-hidden="true">R$</span><input id="renda" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-describedby="e-renda estado-renda"></div>
+        <p class="falha" id="e-renda" hidden></p>
+        <p class="estado" id="estado-renda" role="status">Carregando seus dados…</p>
+        <button type="button" class="discreto" id="sugestao" hidden></button>
+      </div>
+      <ul id="blocos"></ul>
+      <p id="total"></p>
+    </section>
+
+    <div class="lado">
+      <section aria-labelledby="t-form">
+        <h2 class="titulo" id="t-form">Anotar gasto de verdade</h2>
+        <form id="form" novalidate autocomplete="off">
+          <fieldset>
+            <legend>Vai para</legend>
+            <div class="opcoes">
+              <label class="fixas"><input type="radio" name="grupo" id="g-fixas" value="fixas" checked>Contas fixas</label>
+              <label class="desejos"><input type="radio" name="grupo" id="g-desejos" value="desejos">Desejos</label>
+              <label class="guardar"><input type="radio" name="grupo" id="g-guardar" value="guardar">Guardar</label>
+            </div>
+            <p id="exemplo"></p>
+          </fieldset>
+          <div class="par">
+            <div>
+              <label class="rotulo" for="valor">Valor</label>
+              <div class="campo"><span aria-hidden="true">R$</span><input id="valor" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-describedby="e-valor"></div>
+              <p class="falha" id="e-valor" hidden></p>
+            </div>
+            <div>
+              <label class="rotulo" for="nome">Descrição (opcional)</label>
+              <div class="campo"><input id="nome" type="text" maxlength="60" autocomplete="off"></div>
+            </div>
+          </div>
+          <div>
+            <div class="acoes"><button type="submit" class="botao" id="salvar">Anotar</button><button type="button" class="discreto" id="cancelar" hidden>Cancelar</button></div>
+            <p class="falha" id="e-salvar" role="alert" hidden></p>
+          </div>
+        </form>
+      </section>
+      <section aria-labelledby="t-lista">
+        <h2 class="titulo" id="t-lista" tabindex="-1">Anotado no mês</h2>
+        <p id="vazio" hidden>O que você anotar aparece aqui e vai enchendo os blocos coloridos.</p>
+        <div id="listas"></div>
+      </section>
+      <p id="onde"></p>
+    </div>
+  </main>
+</div>
+<div id="recado" hidden><span id="recado-texto" role="status"></span><button type="button" id="desfazer" hidden>Desfazer</button></div>
+
+<script>
+{
+/* regras: funções puras */
+const GRUPOS = [
+  { id: 'fixas', nome: 'Contas fixas', parte: 50, verbo: 'Gastei', exemplo: 'Aluguel, luz, internet, mercado, transporte' },
+  { id: 'desejos', nome: 'Desejos', parte: 30, verbo: 'Gastei', exemplo: 'Restaurante, passeio, roupa, streaming' },
+  { id: 'guardar', nome: 'Guardar', parte: 20, verbo: 'Guardei', exemplo: 'Reserva, investimento, quitar dívida' },
+];
+const MAXIMO = 999999999; // centavos
+// Texto digitado -> centavos inteiros, ou null se não for um valor válido.
+function lerValor(texto) {
+  let t = String(texto).replace(/R\$|\s/g, '');
+  if (/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  else if (!/^\d+\.\d{1,2}$/.test(t)) return null;
+  const [reais, resto = ''] = t.split('.');
+  const c = Number(reais) * 100 + Number(resto.padEnd(2, '0'));
+  return c > 0 && c <= MAXIMO ? c : null;
+}
+// O último grupo recebe o que sobra, para a soma bater com a renda no centavo.
+function dividir(renda) {
+  const fixas = Math.round(renda * .5), desejos = Math.round(renda * .3);
+  return { fixas, desejos, guardar: renda - fixas - desejos };
+}
+function somaMes(mes, n) {
+  const [a, m] = mes.split('-').map(Number), d = new Date(a, m - 1 + n, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+const inteiro = c => Number.isInteger(c) && c > 0 && c <= MAXIMO;
+function valido(r) {
+  return !!r && /^20\d\d-(0[1-9]|1[0-2])$/.test(r.mes) && inteiro(r.centavos)
+    && (r.tipo === 'renda' || (r.tipo === 'gasto' && GRUPOS.some(g => g.id === r.grupo)));
+}
+/* fim das regras */
+
+const $ = id => document.getElementById(id);
+const real = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const semMoeda = c => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+const mesHoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const nomeMes = (m, ano) => new Date(m.slice(0, 4), m.slice(5) - 1, 1).toLocaleDateString('pt-BR', ano ? { month: 'long', year: 'numeric' } : { month: 'long' });
+function no(tag, props, ...filhos) { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; }
+function icone(nome) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
+  u.setAttribute('href', '#i-' + nome); s.setAttribute('aria-hidden', 'true'); s.append(u);
+  return s;
+}
+
+let registros = new Map(), guarda = null, pronto = false;
+let atual = mesHoje(), mes = atual, editando = null, rendaPendente = null;
+
+/* ---------- tela ---------- */
+const rendaDe = m => rendaPendente?.mes === m ? rendaPendente.centavos : registros.get('r-' + m)?.centavos || 0;
+const gastosDe = m => [...registros.values()].filter(r => r.tipo === 'gasto' && r.mes === m).sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
+
+function situacao(g, plano, feito) {
+  const d = plano - feito;
+  if (g.id === 'guardar') return d > 0 ? ['', `Faltam ${real(d)}`] : ['certo', d ? `${real(-d)} a mais` : 'Meta batida'];
+  return d < 0 ? ['alerta', `Passou ${real(-d)}`] : ['', d ? `Sobram ${real(d)}` : 'Fechou no limite'];
+}
+function desenharBlocos(renda, gastos) {
+  const plano = dividir(renda);
+  if (!$('blocos').children.length) $('blocos').append(...GRUPOS.map(g => no('li', { className: g.id }, no('i', { ariaHidden: 'true' }), no('div'), no('div'))));
+  GRUPOS.forEach((g, n) => {
+    const li = $('blocos').children[n], [barra, cima, baixo] = li.children, p = plano[g.id];
+    const feito = gastos.reduce((s, r) => s + (r.grupo === g.id ? r.centavos : 0), 0);
+    const passou = p > 0 && feito > p;
+    li.classList.toggle('passou', passou);
+    barra.style.setProperty('--p', (!p ? 0 : passou ? p / feito : feito / p) * 100 + '%');
+    cima.replaceChildren(no('h2', { textContent: g.nome }, no('span', { textContent: g.parte + '%' })), ...(renda ? [no('strong', { textContent: real(p) })] : []));
+    if (!feito) return baixo.replaceChildren(no('p', { className: 'dica', textContent: g.exemplo }));
+    const [sinal, texto] = situacao(g, p, feito);
+    baixo.replaceChildren(no('p', { textContent: `${g.verbo} ${real(feito)}` }), ...(renda ? [no('p', {}, no('b', {}, ...(sinal ? [icone(sinal)] : []), texto))] : []));
+  });
+  const usado = gastos.reduce((s, r) => s + r.centavos, 0), resta = renda - usado;
+  $('total').textContent = !renda ? (usado ? 'Digite sua renda para comparar com o que você anotou.' : 'Digite sua renda e veja quanto vai para cada parte.')
+    : !usado ? '' : resta < 0 ? `Somando tudo, saíram ${real(-resta)} a mais do que entrou.`
+    : resta ? `Somando tudo, ${real(resta)} da renda ainda não foram usados.` : 'Toda a renda do mês já foi usada.';
+}
+function desenharLista(gastos) {
+  const ativo = document.activeElement, foco = ativo?.closest?.('#listas') && [ativo.className, ativo.dataset.id];
+  $('listas').replaceChildren(...GRUPOS.map(g => [g, gastos.filter(r => r.grupo === g.id)]).filter(([, l]) => l.length).map(([g, l]) =>
+    no('div', { className: g.id }, no('h3', { textContent: g.nome }), no('ul', {}, ...l.map(r => {
+      const nome = String(r.nome || 'Sem descrição');
+      const item = no('button', { type: 'button', className: 'item' }, no('span', { textContent: nome }), no('b', { textContent: real(r.centavos) }));
+      const tirar = no('button', { type: 'button', className: 'tirar' }, icone('tirar'));
+      item.dataset.id = tirar.dataset.id = r.id;
+      item.setAttribute('aria-label', `Editar ${nome}, ${real(r.centavos)}`);
+      tirar.setAttribute('aria-label', `Apagar ${nome}, ${real(r.centavos)}`);
+      return no('li', {}, item, tirar);
+    })))));
+  if (foco) $('listas').querySelector(`.${foco[0]}[data-id="${CSS.escape(foco[1])}"]`)?.focus({ preventScroll: true });
+  $('vazio').hidden = !pronto || gastos.length > 0;
+}
+function desenhar() {
+  const t = nomeMes(mes, true), renda = rendaDe(mes), gastos = gastosDe(mes);
+  $('nome-mes').textContent = t[0].toUpperCase() + t.slice(1);
+  $('antes').disabled = mes <= '2000-01';
+  $('depois').disabled = mes >= somaMes(atual, 12);
+  // Nunca mexe no campo enquanto a pessoa digita nele.
+  if (document.activeElement !== $('renda') && $('e-renda').hidden) $('renda').value = renda ? semMoeda(renda) : '';
+  const antes = rendaDe(somaMes(mes, -1));
+  $('sugestao').hidden = !pronto || renda > 0 || !antes;
+  $('sugestao').textContent = `Repetir ${real(antes)} de ${nomeMes(somaMes(mes, -1))}`;
+  desenharBlocos(renda, gastos);
+  desenharLista(gastos);
+}
+
+let relogio, aoDesfazer = null;
+function recado(texto, desfazer) {
+  clearTimeout(relogio);
+  $('recado-texto').textContent = texto;
+  $('desfazer').hidden = !desfazer; aoDesfazer = desfazer || null;
+  $('recado').hidden = false;
+  relogio = setTimeout(() => { $('recado').hidden = true; }, desfazer ? 8000 : 3500);
+}
+function avisar(texto, testar) { $('aviso').hidden = !texto; $('aviso-texto').textContent = texto || ''; $('testar').hidden = !testar; }
+function falha(campo, texto) {
+  const p = $('e-' + campo); p.textContent = texto || ''; p.hidden = !texto;
+  if ($(campo)?.matches('input')) texto ? $(campo).setAttribute('aria-invalid', 'true') : $(campo).removeAttribute('aria-invalid');
+}
+
+/* ---------- onde os dados ficam ---------- */
+function receber(lista) {
+  registros = new Map(lista.filter(valido).map(r => [r.id, r]));
+  if (!pronto) { pronto = true; $('estado-renda').textContent = ''; }
+  desenhar();
+}
+function guardaLocal() {
+  const CHAVE = 'orcamento-50-30-20-v1';
+  const ler = () => JSON.parse(localStorage.getItem(CHAVE) || '[]');
+  const gravar = l => { localStorage.setItem(CHAVE, JSON.stringify(l)); receber(l); };
+  receber(ler());
+  addEventListener('storage', e => { if (e.key === CHAVE) receber(ler()); });
+  guarda = {
+    por: async (id, r) => gravar([...ler().filter(x => x.id !== id), { ...r, id }]),
+    tirar: async id => gravar(ler().filter(x => x.id !== id)),
+  };
+  $('onde').textContent = 'Seus dados ficam salvos só neste navegador.';
+}
+function guardaTeste() {
+  guarda = { por: async () => {}, tirar: async () => {} };
+  receber([]);
+  avisar('Modo de teste: nada do que você digitar aqui será salvo.');
+}
+function semDados(texto) {
+  guarda = null;
+  if (!pronto) $('estado-renda').textContent = '';
+  avisar(texto, !pronto);
+}
+async function iniciar() {
+  desenhar();
+  // Aberto como página própria, fora do Claude.
+  if (!window.claude?.use && self === top) {
+    try { guardaLocal(); } catch { semDados('Este navegador não deixou abrir os dados salvos. Confira se o armazenamento de sites está liberado.'); }
+    return;
+  }
+  const FALHOU = 'Não consegui abrir seus dados salvos. Nada foi apagado. Entre na sua conta do Claude e abra o app de novo.';
+  const demora = setTimeout(() => avisar('Está demorando para abrir seus dados. Confira sua internet; eles aparecem assim que a conexão voltar.'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const id = await user?.id();
+    if (!db || !id) { clearTimeout(demora); return semDados(FALHOU); }
+    const colecao = db.collection('data/users/' + id);
+    guarda = { por: (id, r) => colecao.doc(id).set(r), tirar: id => colecao.doc(id).delete() };
+    $('onde').textContent = 'Seus dados ficam salvos na sua conta e só você vê.';
+    colecao.onSnapshot(s => {
+      const confirmado = !s.metadata.fromCache;
+      if (confirmado) { clearTimeout(demora); avisar(''); }
+      // Uma cópia vazia ainda não confirmada não quer dizer que não há dados.
+      if (confirmado || s.docs.length) receber(s.docs.map(d => ({ ...d.data(), id: d.id })));
+      if (confirmado && rendaPendente && !gravando) gravarRenda();
+    }, () => { clearTimeout(demora); semDados(FALHOU); });
+  } catch { clearTimeout(demora); semDados(FALHOU); }
+}
+
+/* ---------- renda: salva sozinha ---------- */
+let espera, gravando = false;
+async function gravarRenda() {
+  clearTimeout(espera);
+  if (!rendaPendente || gravando) return;
+  if (!guarda || !pronto) { $('estado-renda').textContent = 'Ainda não salvo: seus dados não abriram.'; return; }
+  const p = rendaPendente, id = 'r-' + p.mes, dados = { tipo: 'renda', mes: p.mes, centavos: p.centavos };
+  gravando = true; $('estado-renda').textContent = 'Salvando…';
+  try {
+    if (p.centavos) await guarda.por(id, dados); else await guarda.tirar(id);
+    p.centavos ? registros.set(id, { ...dados, id }) : registros.delete(id);
+    if (rendaPendente === p) { rendaPendente = null; $('estado-renda').textContent = 'Renda salva'; }
+  } catch {
+    if (rendaPendente === p) { $('estado-renda').textContent = 'A renda não foi salva. Tentando de novo…'; espera = setTimeout(gravarRenda, 5000); }
+  }
+  gravando = false;
+  desenhar();
+  if (rendaPendente && rendaPendente !== p) gravarRenda();
+}
+function mudarRenda(centavos) { rendaPendente = { mes, centavos }; clearTimeout(espera); espera = setTimeout(gravarRenda, 700); desenhar(); }
+const ERRO_VALOR = 'Use um valor como 2500 ou 2.500,90, até R$ 9.999.999,99.';
+$('renda').addEventListener('input', () => {
+  const t = $('renda').value.trim(), c = lerValor(t);
+  falha('renda', '');
+  if (c || !t) mudarRenda(c || 0);
+});
+$('renda').addEventListener('blur', () => {
+  const t = $('renda').value.trim();
+  falha('renda', t && !lerValor(t) ? ERRO_VALOR : '');
+  gravarRenda(); desenhar();
+});
+$('renda').addEventListener('keydown', e => { if (e.key === 'Enter') $('renda').blur(); });
+$('sugestao').addEventListener('click', () => { falha('renda', ''); mudarRenda(rendaDe(somaMes(mes, -1))); gravarRenda(); $('renda').focus({ preventScroll: true }); $('renda').value = semMoeda(rendaDe(mes)); });
+
+/* ---------- gastos ---------- */
+const grupoMarcado = () => $('form').elements.grupo.value;
+function mostrarExemplo() { $('exemplo').textContent = GRUPOS.find(g => g.id === grupoMarcado()).exemplo; }
+function modoEdicao(id) {
+  editando = id;
+  $('t-form').textContent = id ? 'Editar anotação' : 'Anotar gasto de verdade';
+  $('salvar').textContent = id ? 'Salvar alteração' : 'Anotar';
+  $('cancelar').hidden = !id;
+}
+function limparForm() { $('valor').value = $('nome').value = ''; falha('valor', ''); falha('salvar', ''); modoEdicao(null); }
+const novoId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+let idNovo = null, salvando = false;
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (salvando) return;
+  const centavos = lerValor($('valor').value), grupo = grupoMarcado(), nome = $('nome').value.trim();
+  falha('valor', centavos ? '' : $('valor').value.trim() ? ERRO_VALOR : 'Digite o valor.');
+  falha('salvar', '');
+  if (!centavos) return $('valor').focus();
+  if (!guarda || !pronto) return falha('salvar', 'Ainda não foi salvo: seus dados não abriram. Tente de novo em instantes.');
+  const velho = editando && registros.get(editando);
+  const id = editando || (idNovo ||= novoId()); // tentar de novo usa o mesmo id e não duplica
+  const dados = { tipo: 'gasto', mes: velho?.mes || mes, grupo, nome, centavos, criadoEm: velho?.criadoEm || Date.now() };
+  salvando = true; $('salvar').setAttribute('aria-disabled', 'true');
+  try {
+    await guarda.por(id, dados);
+    registros.set(id, { ...dados, id });
+    idNovo = null;
+    const editou = !!editando;
+    limparForm(); desenhar();
+    recado(`${nome || GRUPOS.find(g => g.id === grupo).nome}, ${real(centavos)}, ${editou ? 'alterado' : 'anotado'}`);
+    if (!editou) $('valor').focus({ preventScroll: true });
+  } catch (erro) {
+    falha('salvar', erro?.code === 'quota_exceeded' ? 'Não salvou: o espaço do app está cheio. Apague anotações antigas e tente de novo.' : 'Não salvou. O que você digitou continua aqui; confira a internet e tente de novo.');
+  }
+  salvando = false; $('salvar').removeAttribute('aria-disabled');
+});
+$('form').addEventListener('change', e => { if (e.target.name === 'grupo') mostrarExemplo(); });
+$('valor').addEventListener('input', () => falha('valor', ''));
+$('cancelar').addEventListener('click', limparForm);
+
+$('listas').addEventListener('click', async e => {
+  const b = e.target.closest('button'), r = b && registros.get(b.dataset.id);
+  if (!r) return;
+  if (b.className === 'item') {
+    limparForm(); modoEdicao(r.id);
+    $('g-' + r.grupo).checked = true; mostrarExemplo();
+    $('valor').value = semMoeda(r.centavos); $('nome').value = r.nome || '';
+    $('t-form').scrollIntoView({ block: 'start' }); $('valor').focus({ preventScroll: true });
+    return;
+  }
+  if (!guarda) return recado('Não apagou: seus dados não estão disponíveis agora.');
+  const { id, ...dados } = r;
+  b.disabled = true;
+  try {
+    await guarda.tirar(id);
+    registros.delete(id);
+    if (editando === id) limparForm();
+    desenhar();
+    $('t-lista').focus({ preventScroll: true });
+    const devolver = async () => {
+      try { await guarda.por(id, dados); registros.set(id, r); desenhar(); recado('Anotação de volta na lista'); }
+      catch { recado('Não consegui desfazer. Tente de novo.', devolver); }
+    };
+    recado(`${r.nome || 'Anotação'}, ${real(r.centavos)}, apagado`, devolver);
+  } catch { b.disabled = false; recado('Não apagou. Confira a internet e tente de novo.'); }
+});
+$('desfazer').addEventListener('click', () => { const f = aoDesfazer; aoDesfazer = null; $('recado').hidden = true; f?.(); });
+
+function verMes(m) {
+  gravarRenda(); falha('renda', '');
+  if (editando) limparForm();
+  mes = m; if (pronto && !rendaPendente) $('estado-renda').textContent = '';
+  desenhar();
+}
+$('antes').addEventListener('click', () => verMes(somaMes(mes, -1)));
+$('depois').addEventListener('click', () => verMes(somaMes(mes, 1)));
+$('testar').addEventListener('click', guardaTeste);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return void gravarRenda();
+  const agora = mesHoje();
+  if (agora !== atual) { const seguia = mes === atual; atual = agora; if (seguia && !editando) return verMes(agora); }
+  desenhar();
+});
+
+/* Se uma versão nova da página entrar no ar, o que estava sendo digitado volta. */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ mes, editando, rendaPendente, valor: $('valor').value, nome: $('nome').value, grupo: grupoMarcado() }));
+function comecar(d) {
+  if (d?.mes) {
+    mes = d.mes; rendaPendente = d.rendaPendente || null;
+    $('valor').value = d.valor || ''; $('nome').value = d.nome || '';
+    if (GRUPOS.some(g => g.id === d.grupo)) $('g-' + d.grupo).checked = true;
+    if (d.editando) modoEdicao(d.editando);
+  }
+  mostrarExemplo(); iniciar();
+}
+hot?.ready ? hot.ready(comecar) : comecar(hot?.data);
+}
+</script>
+</body>
+</html>
