@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>100 apps por diversão</title>
+<meta name="description" content="Um álbum com 100 apps pequenos, feitos para aprender na prática. Abra os que já estão prontos e veja o código de cada um.">
+<meta property="og:title" content="100 apps por diversão">
+<meta property="og:description" content="Um álbum com 100 apps pequenos, feitos para aprender na prática.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#2340b8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232340b8'/%3E%3Cpath d='M7 6h18v12l-7 8H7z' fill='%23ffd84a'/%3E%3Cpath d='M25 18h-7v8z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Instrument+Sans:wght@500;700&display=swap">
+<style>
+@property --dobra{syntax:"<length>";inherits:true;initial-value:30px}
+:root{
+  color-scheme:dark;
+  --pagina:#2340b8;--espaco:#1b3399;--numero:#a9b8f5;--claro:#fff;
+  --tinta:#101418;--verso:#dfe5ff;
+  --titulo:"Bowlby One",Impact,system-ui,sans-serif;
+  --texto:"Instrument Sans",system-ui,sans-serif;
+  --vao:8px;--colunas:8}
+*{box-sizing:border-box;min-width:0}
+h1,h2,p,ul{margin:0;padding:0}
+ul{list-style:none}
+body{margin:0;background:var(--pagina);color:var(--claro);font:500 18px/1.5 var(--texto);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-underline-offset:.2em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--claro);outline-offset:3px;border-radius:4px}
+.miolo{width:min(100%,1140px);margin:auto;padding-inline:20px}
+
+header{padding-block:40px 32px}
+h1{font:400 clamp(30px,9.2vw,104px)/1 var(--titulo);letter-spacing:-.015em}
+h1 span{display:block}
+.abertura{display:grid;gap:12px;margin-top:24px}
+.abertura p{max-width:34em;text-wrap:pretty}
+#progresso{font-weight:700}
+
+.album{display:grid;grid-template-columns:repeat(var(--colunas),minmax(0,1fr));gap:var(--vao)}
+.vazio{display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--espaco);color:var(--numero);font:400 12px/1 var(--titulo)}
+.vazio::before{content:"";padding-top:100%} /* quadrado, mas estica junto com a figurinha ao lado */
+
+/* Figurinha: cada app define só --cor e --sobre. */
+.app{position:relative;grid-column:1/-1;border-radius:6px;background:var(--espaco)}
+.colada{height:100%;transform:rotate(-1.4deg);filter:drop-shadow(0 3px 5px #0a154a80);transition:transform .25s cubic-bezier(.23,1,.32,1)}
+.papel{position:relative;display:flex;flex-direction:column;height:100%;padding:10px;border-radius:10px;background:#fff;color:var(--tinta);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - var(--dobra)),calc(100% - var(--dobra)) 100%,0 100%);transition:--dobra .25s cubic-bezier(.23,1,.32,1)}
+.papel::after{content:"";position:absolute;right:0;bottom:0;width:var(--dobra);height:var(--dobra);background:linear-gradient(135deg,var(--verso) 50%,transparent 50%);filter:drop-shadow(-1px -1px 2px #0a154a59)}
+.arte{position:relative;flex:1 1 auto;aspect-ratio:8/5;overflow:hidden;border-radius:5px;background:var(--cor);color:var(--sobre)}
+.arte svg{position:absolute;inset:0;width:100%;height:100%}
+.arte b{position:absolute;left:14px;top:12px;font:400 30px/1 var(--titulo)}
+.legenda{padding:14px 8px 8px 6px;text-wrap:pretty}
+.legenda h2{font:400 21px/1.15 var(--titulo);letter-spacing:-.01em}
+.legenda h2 a{text-decoration:none}
+.legenda h2 a::after{content:"";position:absolute;inset:0;z-index:1}
+.legenda p{margin-top:6px;font-size:16px;line-height:1.4}
+.codigo{position:relative;z-index:2;display:inline-block;padding-block:10px;font-size:16px;font-weight:700}
+.papel :focus-visible{outline-color:var(--tinta)}
+.legenda h2 a:focus-visible{outline:0}
+.app:has(h2 a:focus-visible){outline:3px solid var(--claro);outline-offset:5px}
+.app:is(:hover,:focus-within) .papel{--dobra:52px}
+.app:is(:hover,:focus-within) .colada{transform:rotate(0)}
+
+footer{padding-block:40px 56px}
+footer a{display:inline-block;padding-block:10px;font-weight:700}
+
+@media(min-width:640px){
+  header{padding-block:56px 40px}
+  .app{grid-column:span 4;grid-row:span 4}
+  .vazio{font-size:18px}
+}
+@media(min-width:1040px){:root{--colunas:12}}
+@media(min-width:900px){
+  header{padding-block:72px 48px}
+  .abertura{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:40px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .colada{animation:colar .45s .15s cubic-bezier(.23,1,.32,1) backwards}
+  @keyframes colar{from{transform:rotate(4deg) scale(1.08)}} /* sem opacity: o app nunca começa invisível */
+}
+@media(prefers-reduced-motion:reduce){.colada,.papel{transition:none}}
+@media(forced-colors:active){.vazio,.papel{border:1px solid}}
+</style>
+</head>
+<body>
+<header class="miolo">
+  <h1><span>100 apps</span> <span>por diversão</span></h1>
+  <div class="abertura">
+    <p>Estou criando cem apps pequenos para aprender na prática. Cada app pronto vira uma figurinha neste álbum.</p>
+    <p id="progresso">1 de 100 figurinhas coladas</p>
+  </div>
+</header>
+
+<main class="miolo">
+  <!-- App novo: copie um <li class="app">, troque data-numero, --cor, --sobre, o desenho, os textos e os links.
+       Os espaços vazios e a contagem se ajustam sozinhos. Mantenha os apps em ordem. -->
+  <ul class="album" id="album" aria-label="Apps prontos">
+    <li class="app" data-numero="1" style="--cor:#ffd84a;--sobre:#101418">
+      <div class="colada"><div class="papel">
+        <div class="arte" aria-hidden="true">
+          <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice">
+            <g transform="rotate(6 200 120)">
+              <path fill="#fff" d="M118 34h164v190H118z"/>
+              <path fill="#fff" d="m118 35 13.670-13 13.670 13L159 22l13.670 13 13.670-13L200 35l13.670-13 13.670 13L241 22l13.670 13 13.670-13L282 35z"/>
+              <path fill="currentColor" d="M136 56h122v22H136zM136 92h84v22h-84zM136 128h54v22h-54zM136 164h28v22h-28z"/>
+            </g>
+          </svg>
+          <b>001</b>
+        </div>
+        <div class="legenda">
+          <h2><a href="001-controle-de-gastos/index.html">Controle de gastos</a></h2>
+          <p>Anote um gasto em segundos e veja para onde foi o dinheiro do mês.</p>
+          <a class="codigo" aria-label="Ver código de Controle de gastos" href="https://github.com/italophcarvalho/100-apps-diversao/tree/main/001-controle-de-gastos">Ver código</a>
+        </div>
+      </div></div>
+    </li>
+  </ul>
+</main>
+
+<footer class="miolo">
+  <p>Feito por Italo Carvalho.</p>
+  <a href="https://github.com/italophcarvalho/100-apps-diversao">Ver todo o código no GitHub</a>
+</footer>
+
+<script>
+{
+  const TOTAL = 100, album = document.getElementById('album');
+  const apps = new Map([...album.querySelectorAll('.app')].map(li => [Number(li.dataset.numero), li]));
+  const espacos = Array.from({ length: TOTAL }, (_, i) => {
+    const numero = i + 1;
+    if (apps.has(numero)) return apps.get(numero);
+    const li = document.createElement('li');
+    li.className = 'vazio';
+    li.setAttribute('aria-hidden', 'true'); // leitor de tela ouve só os apps prontos
+    li.textContent = numero;
+    return li;
+  });
+  album.append(...espacos);
+  document.getElementById('progresso').textContent = `${apps.size} de ${TOTAL} figurinhas coladas`;
+}
+</script>
+</body>
+</html>
