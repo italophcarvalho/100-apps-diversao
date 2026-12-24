@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Controle de assinaturas</title>
+<meta name="claude:search" content="App em português para controlar assinaturas e mensalidades. A pessoa cadastra cada serviço (streaming, música, apps, academia) com valor e dia da cobrança, vê o total por mês e por ano, as cobranças dos próximos 7 dias em um gráfico de barras e quanto cada tipo pesa. Faixa lilás com os totais, feito para celular. Também: subscription tracker, gastos recorrentes.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@450;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --papel:light-dark(#fff,#13101c);--tinta:light-dark(#1b1230,#f3f0fa);--apoio:light-dark(#5e5773,#aea7c2);
+  --campo:light-dark(#f3f1f8,#221d30);--linha:light-dark(#e4e0ee,#332c45);
+  --fatura:light-dark(#cfc2ff,#2b2152);--na-fatura:light-dark(#1b1230,#f3f0fa);--na-fatura-2:light-dark(#43366e,#c0b4e6);
+  --cobranca:light-dark(#1b1230,#cfc2ff);--livre:light-dark(#b09ff0,#4a3d80);--divisa:light-dark(#b9a9f5,#43376f);
+  --peso:light-dark(#6a4fd8,#a893ff);
+  --acao:light-dark(#1b1230,#cfc2ff);--sobre-acao:light-dark(#fff,#1b1230);
+  --erro:light-dark(#b3261e,#ff9a92);--solta:cubic-bezier(.23,1,.32,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--papel);color:var(--tinta);font:450 16px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,p,ul,ol,fieldset{margin:0;padding:0;border:0}
+ul,ol{list-style:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+svg{display:block;width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible,label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
+b,strong{font-weight:700}
+h2{font-size:20px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+small{font-size:14px;color:var(--apoio)}
+.miolo{width:min(100%,1040px);margin:auto;padding-inline:20px}
+.cabeca{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+
+header{background:var(--fatura);color:var(--na-fatura);padding-block:12px 24px}
+claude-header{display:flex;align-items:center;min-height:44px;padding:0;--claude-color:var(--na-fatura)}
+h1{font-size:17px;font-weight:600;line-height:1.3}
+#painel{display:grid;gap:28px;margin-top:12px}
+#totais{display:grid;align-content:start;gap:10px}
+#totais span{color:var(--na-fatura-2)}
+#mes{display:block;font-size:clamp(40px,13vw,68px);line-height:1.05;letter-spacing:-.04em}
+#ano{font-size:22px;letter-spacing:-.02em}
+#nota{text-wrap:balance;font-size:14px;color:var(--na-fatura-2)}
+#dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}
+#dias li{display:grid;justify-items:center;font-size:14px;line-height:1.3;color:var(--na-fatura-2)}
+#dias i{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;width:100%;height:112px;margin-bottom:8px;font-style:normal;font-size:13px;font-weight:600;color:var(--na-fatura);white-space:nowrap}
+#dias i::after{content:"";width:100%;height:var(--h,4px);border-radius:6px;background:var(--livre);transition:height .25s var(--solta)}
+#dias:not(:has(.cobra)) i{height:28px}
+#dias .cobra i::after{background:var(--cobranca)}
+#dias .cobra b{color:var(--na-fatura)}
+#dias b{font-size:16px}
+#cobrancas{margin-top:14px}
+#cobrancas li{display:grid;grid-template-columns:5.4em minmax(0,1fr) auto;gap:12px;padding-block:10px;border-top:1px solid var(--divisa)}
+#cobrancas span{color:var(--na-fatura-2)}
+#cobrancas p{font-weight:600;overflow-wrap:anywhere}
+#sem{padding-top:12px;margin-top:14px;border-top:1px solid var(--divisa);color:var(--na-fatura-2)}
+
+main{display:grid;gap:40px;padding-block:28px 120px}
+.botao{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding-inline:20px;border:0;border-radius:14px;background:var(--acao);color:var(--sobre-acao);font-weight:600;transition:transform .12s var(--solta)}
+.botao:active{transform:scale(.98)}
+.botao[aria-disabled=true]{opacity:.6;cursor:progress}
+#nova{position:fixed;inset:auto 20px calc(16px + env(safe-area-inset-bottom,0px));z-index:1;box-shadow:0 6px 20px #0004}
+.troca{display:flex;padding:4px;border-radius:14px;background:var(--campo)}
+.troca label,.opcoes label{position:relative;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.troca label{justify-content:center;flex:1;min-height:44px;padding-inline:14px;border-radius:10px;white-space:nowrap}
+.troca input,.opcoes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.troca label:has(:checked),.opcoes label:has(:checked){background:var(--acao);color:var(--sobre-acao)}
+#lista{margin-top:12px}
+#lista button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--linha);background:none;text-align:start}
+#lista li:first-child button{border-top-color:transparent}
+#lista button>span:first-child{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--campo)}
+#lista b,#lista small{display:block}
+#lista .nome{font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+#lista .preco{text-align:end;white-space:nowrap}
+#lista button:hover .nome{text-decoration:underline;text-underline-offset:3px}
+#vazio{margin-top:16px;padding:24px 20px 20px;border-radius:18px;background:var(--campo)}
+#vazio p{max-width:44ch;margin-top:4px;color:var(--apoio)}
+#comecos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:18px}
+#comecos button{display:flex;align-items:center;gap:10px;min-height:56px;padding-inline:14px;border:0;border-radius:12px;background:var(--papel);font-weight:600}
+#comecos button:last-child{grid-column:1/-1}
+#comecos button:hover{outline:2px solid var(--peso)}
+#tipos{display:grid;gap:18px;margin-top:18px}
+#tipos div{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:8px 10px}
+#tipos i{grid-column:1/-1;height:12px;border-radius:4px;background:var(--campo);overflow:hidden}
+#tipos i::before{content:"";display:block;width:var(--p);height:100%;border-radius:4px;background:var(--peso)}
+#aviso{display:grid;gap:12px;justify-items:start;padding:16px;border-radius:14px;background:var(--campo)}
+#onde{font-size:14px;color:var(--apoio)}
+
+dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:12px 20px 32px;border:0;background:var(--papel);color:var(--tinta);overflow-y:auto}
+dialog::backdrop{background:#0d0819b3}
+dialog .cabeca{flex-wrap:nowrap;min-height:48px}
+#fechar{display:grid;place-items:center;width:44px;height:44px;margin-right:-10px;border:0;border-radius:12px;background:none}
+#fechar:hover{background:var(--campo)}
+form{display:grid;gap:20px;margin-top:12px}
+legend,.rotulo{display:block;padding:0;margin-bottom:8px;font-size:15px;font-weight:600}
+.caixa{display:flex;align-items:center;gap:8px;width:100%;height:52px;padding-inline:16px;border:0;border-radius:14px;background:var(--campo)}
+.caixa input{flex:1;height:100%;padding:0;border:0;outline:0;background:none}
+.caixa:focus-within{outline:3px solid var(--tinta);outline-offset:2px}
+::placeholder{color:var(--apoio);opacity:1}
+[aria-invalid=true]:not(.caixa input),.caixa:has([aria-invalid=true]){box-shadow:inset 0 0 0 2px var(--erro)}
+select.caixa{appearance:none;padding-right:40px;background:var(--campo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23857d9c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center/22px}
+select option{background:var(--papel);color:var(--tinta)}
+.opcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opcoes label{gap:10px;min-height:52px;padding:8px 14px;border-radius:14px;background:var(--campo)}
+.opcoes label:last-child{grid-column:1/-1}
+.dupla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.dica{margin-top:8px;font-size:14px;color:var(--apoio)}
+.falha{margin-top:8px;font-size:15px;font-weight:600;color:var(--erro)}
+#salvar{width:100%}
+#apagar{width:100%;min-height:48px;margin-top:8px;border:0;border-radius:14px;background:none;color:var(--erro);font-weight:600}
+#apagar:hover{background:var(--campo)}
+
+#recado{position:fixed;inset:auto 20px calc(84px + env(safe-area-inset-bottom,0px));z-index:2;width:fit-content;max-width:min(440px,100% - 40px);margin-inline:auto;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 18px;border-radius:14px;background:light-dark(#1b1230,#f3f0fa);color:light-dark(#fff,#1b1230);box-shadow:0 8px 24px #0004}
+#recado span{padding-block:9px;overflow-wrap:anywhere}
+#recado:has(button[hidden]){padding-right:18px}
+#recado button{min-height:44px;padding-inline:12px;border:0;border-radius:10px;background:none;color:light-dark(#cfc2ff,#4a31b0);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#recado :focus-visible{outline-color:currentColor}
+
+@media(min-width:560px){
+  dialog{width:min(100% - 40px,500px);height:fit-content;max-height:calc(100% - 40px);margin:auto;padding:20px 28px 24px;border-radius:20px}
+}
+@media(min-width:760px){
+  header{padding-block:16px 36px}
+  #painel{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;margin-top:20px}
+  main{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px 56px;padding-block:36px 72px}
+  .larga,section:has(#vazio:not([hidden])){grid-column:1/-1}
+  #comecos{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #comecos button:last-child{grid-column:auto}
+  #nova{position:static;min-height:52px;box-shadow:none;margin-left:auto}
+  #recado{bottom:24px}
+}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important}.botao:active{transform:none}}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-streaming" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="12.500" rx="2.500"/><path d="M8.500 20.500h7M10.500 8.300v5l4-2.500z"/></symbol>
+  <symbol id="i-musica" viewBox="0 0 24 24"><path d="M9 17.500V5.500l10.500-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="17" cy="15.500" r="2.500"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/></symbol>
+  <symbol id="i-academia" viewBox="0 0 24 24"><path d="M8.500 12h7M6.500 6.500v11M17.500 6.500v11M3.500 9.500v5M20.500 9.500v5"/></symbol>
+  <symbol id="i-outros" viewBox="0 0 24 24"><path d="M12.500 3.500H20V11l-8.700 8.700a1.500 1.500 0 0 1-2.100 0l-5.400-5.400a1.500 1.500 0 0 1 0-2.100zM16 7.500h.01"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+
+<header>
+  <div class="miolo">
+    <claude-header><h1>Controle de assinaturas</h1></claude-header>
+    <div id="painel">
+      <div id="totais">
+        <div><span>Total por mês</span><strong id="mes">R$ –</strong></div>
+        <div><span>Total por ano</span> <strong id="ano">R$ –</strong></div>
+        <p id="nota">Abrindo suas assinaturas…</p>
+      </div>
+      <section aria-labelledby="t-semana">
+        <div class="cabeca"><h2 id="t-semana">Próximos 7 dias</h2><b id="soma-semana"></b></div>
+        <ol id="dias" aria-hidden="true"></ol>
+        <ul id="cobrancas"></ul>
+        <p id="sem" hidden>Nenhuma cobrança nos próximos 7 dias.</p>
+      </section>
+    </div>
+  </div>
+</header>
+
+<main class="miolo">
+  <div id="aviso" class="larga" role="status" hidden>
+    <p id="aviso-texto"></p>
+    <button type="button" class="botao" id="testar" hidden>Testar sem salvar</button>
+  </div>
+
+  <section aria-labelledby="t-lista">
+    <div class="cabeca">
+      <h2 id="t-lista" tabindex="-1">Suas assinaturas</h2>
+      <button type="button" class="botao" id="nova" hidden><svg aria-hidden="true"><use href="#i-mais"/></svg>Nova assinatura</button>
+      <div class="troca" id="ordem" role="radiogroup" aria-label="Ordenar por" hidden>
+        <label><input type="radio" name="ordem" id="o-data" value="data" checked>Próxima</label>
+        <label><input type="radio" name="ordem" id="o-valor" value="valor">Mais cara</label>
+      </div>
+    </div>
+    <ul id="lista"></ul>
+    <div id="vazio" hidden>
+      <b>Qual serviço você paga todo mês?</b>
+      <p>Escolha um tipo para cadastrar o primeiro. Os totais e as próximas cobranças aparecem na hora.</p>
+      <div id="comecos"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-tipos" id="bloco-tipos" hidden>
+    <h2 id="t-tipos">Peso de cada tipo no mês</h2>
+    <div id="tipos"></div>
+  </section>
+
+  <p id="onde" class="larga"></p>
+</main>
+
+<dialog id="ficha" aria-labelledby="t-ficha">
+  <div class="cabeca">
+    <h2 id="t-ficha">Nova assinatura</h2>
+    <button type="button" id="fechar" aria-label="Fechar"><svg aria-hidden="true"><use href="#i-fechar"/></svg></button>
+  </div>
+  <form id="form" novalidate autocomplete="off">
+    <div>
+      <label class="rotulo" for="nome">Serviço</label>
+      <input class="caixa" id="nome" type="text" maxlength="60" list="conhecidos" placeholder="Ex.: Netflix" aria-describedby="e-nome">
+      <datalist id="conhecidos"></datalist>
+      <p class="falha" id="e-nome" hidden></p>
+    </div>
+    <fieldset aria-describedby="e-tipo">
+      <legend>Tipo</legend>
+      <div class="opcoes" id="opcoes-tipo"></div>
+      <p class="falha" id="e-tipo" hidden></p>
+    </fieldset>
+    <div>
+      <label class="rotulo" for="valor">Valor de cada cobrança</label>
+      <div class="caixa"><span aria-hidden="true">R$</span><input id="valor" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="e-valor"></div>
+      <p class="falha" id="e-valor" hidden></p>
+    </div>
+    <fieldset>
+      <legend>Cobrança</legend>
+      <div class="troca">
+        <label><input type="radio" name="ciclo" id="f-mensal" value="mensal" checked>Todo mês</label>
+        <label><input type="radio" name="ciclo" id="f-anual" value="anual">Uma vez por ano</label>
+      </div>
+    </fieldset>
+    <div>
+      <div class="dupla">
+        <div>
+          <label class="rotulo" for="dia">Dia da cobrança</label>
+          <select class="caixa" id="dia" aria-describedby="e-dia"><option value="">Escolha</option></select>
+        </div>
+        <div id="campo-mes" hidden>
+          <label class="rotulo" for="mes-cobranca">Mês</label>
+          <select class="caixa" id="mes-cobranca" aria-describedby="e-dia"><option value="">Escolha</option></select>
+        </div>
+      </div>
+      <p class="dica" id="dica-dia" hidden>Nos meses mais curtos, vale o último dia do mês.</p>
+      <p class="falha" id="e-dia" hidden></p>
+    </div>
+    <div>
+      <button class="botao" id="salvar">Salvar</button>
+      <p class="falha" id="e-salvar" role="alert" hidden></p>
+      <button type="button" id="apagar" hidden>Apagar assinatura</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="recado" hidden><span id="recado-texto" role="status"></span><button type="button" id="desfazer">Desfazer</button></div>
+
+<script>
+{
+/* regras: funções puras, testadas em tests/regras.test.mjs */
+const TIPOS = { streaming: 'Streaming', musica: 'Música', apps: 'Apps', academia: 'Academia', outros: 'Outros' };
+const MAXIMO = 99999999; // centavos
+
+// Texto digitado -> centavos inteiros, ou null se não for um valor válido.
+function lerValor(texto) {
+  let t = String(texto).replace(/R\$|\s/g, '');
+  if (/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  else if (!/^\d+\.\d{1,2}$/.test(t)) return null;
+  const [reais, resto = ''] = t.split('.');
+  const centavos = Number(reais) * 100 + Number(resto.padEnd(2, '0'));
+  return centavos > 0 && centavos <= MAXIMO ? centavos : null;
+}
+// Data no fuso da pessoa; toISOString viraria o dia antes da hora.
+function dataLocal(d) {
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+function deData(s) { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); }
+function somaDias(s, n) { const d = deData(s); d.setDate(d.getDate() + n); return dataLocal(d); }
+function diasAte(de, ate) { return Math.round((deData(ate) - deData(de)) / 864e5); }
+function assinaturaValida(a) {
+  const inteiro = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  return !!a && typeof a.nome === 'string' && a.nome.trim() !== '' && a.nome.length <= 60
+    && Object.hasOwn(TIPOS, a.tipo) && inteiro(a.centavos, 1, MAXIMO) && inteiro(a.dia, 1, 31)
+    && (a.ciclo === 'mensal' || (a.ciclo === 'anual' && inteiro(a.mes, 1, 12)));
+}
+// Dia 31 em mês curto cobra no último dia do mês.
+function noMes(ano, mes, dia) {
+  return dataLocal(new Date(ano, mes, Math.min(dia, new Date(ano, mes + 1, 0).getDate())));
+}
+// Primeira cobrança a partir de hoje, incluindo hoje.
+function proxima(a, hoje) {
+  const h = deData(hoje), data = n => a.ciclo === 'anual'
+    ? noMes(h.getFullYear() + n, a.mes - 1, a.dia)
+    : noMes(h.getFullYear(), h.getMonth() + n, a.dia);
+  return data(0) >= hoje ? data(0) : data(1);
+}
+const noAno = a => a.ciclo === 'anual' ? a.centavos : a.centavos * 12;
+function totais(lista) {
+  const ano = lista.reduce((s, a) => s + noAno(a), 0);
+  const tipos = Object.keys(TIPOS).map(id => {
+    const soma = lista.reduce((s, a) => s + (a.tipo === id ? noAno(a) : 0), 0);
+    return { id, mes: Math.round(soma / 12), parte: ano ? soma / ano : 0 };
+  }).filter(t => t.parte > 0).sort((a, b) => b.parte - a.parte);
+  return { ano, mes: Math.round(ano / 12), tipos };
+}
+// Hoje e os 6 dias seguintes.
+function semana(lista, hoje) {
+  return Array.from({ length: 7 }, (_, n) => {
+    const data = somaDias(hoje, n), itens = lista.filter(a => proxima(a, hoje) === data).sort((a, b) => b.centavos - a.centavos);
+    return { data, itens, soma: itens.reduce((s, a) => s + a.centavos, 0) };
+  });
+}
+/* fim das regras */
+
+const CONHECIDOS = {
+  'Netflix': 'streaming', 'Prime Video': 'streaming', 'Disney+': 'streaming', 'HBO Max': 'streaming', 'Globoplay': 'streaming', 'YouTube Premium': 'streaming', 'Crunchyroll': 'streaming',
+  'Spotify': 'musica', 'Deezer': 'musica', 'Apple Music': 'musica', 'YouTube Music': 'musica',
+  'iCloud+': 'apps', 'Google One': 'apps', 'Microsoft 365': 'apps', 'Canva': 'apps', 'Claude': 'apps', 'ChatGPT': 'apps',
+  'Smart Fit': 'academia', 'Wellhub': 'academia', 'TotalPass': 'academia',
+};
+const $ = id => document.getElementById(id);
+const real = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const curto = c => c < 100000 ? (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : Math.round(c / 100).toLocaleString('pt-BR');
+const hoje = () => dataLocal(new Date());
+const nomeMes = m => new Date(2024, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
+const maiuscula = s => s[0].toUpperCase() + s.slice(1);
+const falta = n => n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`;
+function no(tag, texto, ...filhos) {
+  const e = document.createElement(tag);
+  if (texto) e.textContent = texto;
+  e.append(...filhos);
+  return e;
+}
+function icone(nome) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
+  u.setAttribute('href', '#i-' + nome); s.setAttribute('aria-hidden', 'true'); s.append(u);
+  return s;
+}
+function com(classe, e) { e.className = classe; return e; }
+
+let assinaturas = new Map(), guarda = null, pronto = false;
+
+/* partes fixas dos formulários */
+$('conhecidos').append(...Object.keys(CONHECIDOS).map(n => { const o = no('option'); o.value = n; return o; }));
+$('opcoes-tipo').append(...Object.entries(TIPOS).map(([id, nome]) => {
+  const i = no('input'); i.type = 'radio'; i.name = 'tipo'; i.id = 'f-' + id; i.value = id;
+  return no('label', '', i, icone(id), nome);
+}));
+$('comecos').append(...Object.keys(TIPOS).map(id => {
+  const b = no('button', '', icone(id), TIPOS[id]); b.type = 'button'; b.dataset.tipo = id;
+  return b;
+}));
+for (let n = 1; n <= 31; n++) $('dia').append(new Option('Dia ' + n, n));
+for (let n = 1; n <= 12; n++) $('mes-cobranca').append(new Option(maiuscula(nomeMes(n)), n));
+
+/* ---------- tela ---------- */
+function desenhar() {
+  const dia = hoje(), todas = [...assinaturas.values()], dias = semana(todas, dia);
+  const maior = Math.max(1, ...dias.map(d => d.soma));
+  $('dias').replaceChildren(...dias.map((d, n) => {
+    const data = deData(d.data), barra = no('i', d.soma ? curto(d.soma) : '');
+    if (d.soma) barra.style.setProperty('--h', 10 + d.soma / maior * 78 + 'px');
+    const li = no('li', '', barra, no('span', n ? data.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') : 'hoje'), no('b', String(data.getDate())));
+    if (d.soma) li.className = 'cobra';
+    return li;
+  }));
+  if (!pronto) return;
+
+  const t = totais(todas), anuais = todas.filter(a => a.ciclo === 'anual').length, qtd = todas.length;
+  $('mes').textContent = real(t.mes);
+  $('ano').textContent = real(t.ano);
+  $('nota').textContent = !qtd ? 'Nenhuma assinatura cadastrada'
+    : (qtd === 1 ? '1 assinatura' : `${qtd} assinaturas`) + (anuais ? '. No total por mês, o que é anual entra dividido por 12.' : '');
+
+  const cobram = dias.flatMap((d, n) => d.itens.map(a => ({ a, n, data: d.data })));
+  $('soma-semana').textContent = cobram.length ? real(dias.reduce((s, d) => s + d.soma, 0)) : '';
+  $('cobrancas').replaceChildren(...cobram.map(({ a, n, data }) => {
+    const quando = n < 2 ? maiuscula(falta(n)) : deData(data).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
+    return no('li', '', no('span', maiuscula(quando)), no('p', a.nome), no('b', real(a.centavos)));
+  }));
+  $('sem').hidden = cobram.length > 0 || !qtd;
+
+  const porValor = $('o-valor').checked, nomes = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+  todas.sort((a, b) => (porValor ? noAno(b) - noAno(a) : proxima(a, dia).localeCompare(proxima(b, dia))) || nomes(a, b));
+  const foco = document.activeElement?.dataset?.id;
+  $('lista').replaceChildren(...todas.map(a => {
+    const anual = a.ciclo === 'anual', quando = anual ? `Todo ano, ${a.dia} de ${nomeMes(a.mes)}` : `Todo dia ${a.dia}`;
+    const b = no('button', '', no('span', '', icone(a.tipo)),
+      no('span', '', com('nome', no('span', a.nome)), no('small', `${quando} · ${falta(diasAte(dia, proxima(a, dia)))}`)),
+      com('preco', no('span', '', no('b', real(a.centavos)), no('small', anual ? 'por ano' : 'por mês'))));
+    b.type = 'button'; b.dataset.id = a.id;
+    b.setAttribute('aria-description', 'Toque para editar');
+    return no('li', '', b);
+  }));
+  if (foco) linha(foco)?.focus({ preventScroll: true });
+  $('ordem').hidden = qtd < 2;
+  $('vazio').hidden = qtd > 0;
+  $('nova').hidden = !qtd;
+  $('bloco-tipos').hidden = !qtd;
+  $('tipos').replaceChildren(...t.tipos.map(x => {
+    const barra = no('i'); barra.style.setProperty('--p', x.parte * 100 + '%');
+    return no('div', '', icone(x.id), no('span', TIPOS[x.id]), no('small', Math.round(x.parte * 100) + '%'), no('b', real(x.mes)), barra);
+  }));
+}
+const linha = id => $('lista').querySelector(`[data-id="${CSS.escape(id)}"]`);
+
+let relogio, aoDesfazer = null;
+function recado(texto, desfazer) {
+  clearTimeout(relogio);
+  $('recado-texto').textContent = texto;
+  $('desfazer').hidden = !desfazer; aoDesfazer = desfazer || null;
+  $('recado').hidden = false;
+  relogio = setTimeout(() => { $('recado').hidden = true; }, desfazer ? 8000 : 4000);
+}
+function avisar(texto, testar) {
+  $('aviso').hidden = !texto; $('aviso-texto').textContent = texto || ''; $('testar').hidden = !testar;
+}
+
+/* ---------- onde as assinaturas ficam ---------- */
+function receber(lista) {
+  assinaturas = new Map(lista.filter(assinaturaValida).map(a => [a.id, a]));
+  pronto = true; desenhar();
+}
+function guardaLocal() {
+  const CHAVE = 'controle-de-assinaturas-v1';
+  const ler = () => JSON.parse(localStorage.getItem(CHAVE) || '[]');
+  const gravar = l => { localStorage.setItem(CHAVE, JSON.stringify(l)); receber(l); };
+  receber(ler());
+  addEventListener('storage', e => { if (e.key === CHAVE) receber(ler()); });
+  guarda = {
+    por: async (id, a) => gravar([...ler().filter(x => x.id !== id), { ...a, id }]),
+    tirar: async id => gravar(ler().filter(x => x.id !== id)),
+  };
+  $('onde').textContent = 'Suas assinaturas ficam salvas só neste navegador.';
+}
+function guardaTeste() {
+  receber([]);
+  guarda = {
+    por: async (id, a) => { assinaturas.set(id, { ...a, id }); desenhar(); },
+    tirar: async id => { assinaturas.delete(id); desenhar(); },
+  };
+  avisar('Modo de teste: nada do que você cadastrar aqui será salvo.');
+}
+function semDados(texto) {
+  guarda = null;
+  if (!pronto) $('nota').textContent = 'Assinaturas indisponíveis agora';
+  avisar(texto, !pronto);
+}
+async function iniciar() {
+  desenhar();
+  // Aberto como página própria (arquivo no computador ou outro site), fora do Claude.
+  if (!window.claude?.use && self === top) {
+    try { guardaLocal(); } catch { semDados('Este navegador não deixou abrir as assinaturas salvas. Confira se o armazenamento de sites está liberado.'); }
+    return;
+  }
+  const FALHOU = 'Não consegui abrir suas assinaturas salvas. Nada foi apagado. Entre na sua conta do Claude e abra o app de novo.';
+  const demora = setTimeout(() => avisar('Está demorando para abrir suas assinaturas. Confira sua internet; elas aparecem assim que a conexão voltar.'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const id = await user?.id();
+    if (!db || !id) { clearTimeout(demora); return semDados(FALHOU); }
+    const colecao = db.collection('data/users/' + id);
+    colecao.onSnapshot(s => {
+      const confirmado = !s.metadata.fromCache;
+      if (confirmado) { clearTimeout(demora); avisar(''); }
+      // Uma cópia vazia ainda não confirmada não quer dizer que não há assinaturas.
+      if (confirmado || s.docs.length) receber(s.docs.map(d => ({ ...d.data(), id: d.id })));
+    }, () => { clearTimeout(demora); semDados(FALHOU); });
+    guarda = {
+      por: (id, a) => colecao.doc(id).set(a),
+      tirar: id => colecao.doc(id).delete(),
+    };
+    $('onde').textContent = 'Suas assinaturas ficam salvas na sua conta do Claude e só você vê.';
+  } catch { clearTimeout(demora); semDados(FALHOU); }
+}
+
+/* ---------- cadastro ---------- */
+const CAMPOS = ['nome', 'valor', 'dia', 'mes-cobranca'];
+const novoId = () => 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+let ficha = null, ocupado = false; // ficha: { id, criadoEm, nova }
+
+function falha(campo, texto) {
+  const p = $('e-' + campo); p.textContent = texto || ''; p.hidden = !texto;
+  if (CAMPOS.includes(campo)) texto ? $(campo).setAttribute('aria-invalid', 'true') : $(campo).removeAttribute('aria-invalid');
+}
+function limparFalhas() { ['nome', 'tipo', 'valor', 'dia', 'salvar'].forEach(c => falha(c)); }
+function ajustarDia() {
+  const anual = $('f-anual').checked;
+  $('campo-mes').hidden = !anual;
+  $('dica-dia').hidden = anual || Number($('dia').value) < 29;
+}
+function lerCampos() {
+  const e = $('form').elements;
+  return { nome: $('nome').value, tipo: e.tipo.value, valor: $('valor').value, ciclo: e.ciclo.value, dia: $('dia').value, mes: $('mes-cobranca').value };
+}
+function abrir(dados, campos) {
+  ficha = dados;
+  $('form').reset(); limparFalhas();
+  $('nome').value = campos.nome || ''; $('valor').value = campos.valor || '';
+  $('dia').value = campos.dia || ''; $('mes-cobranca').value = campos.mes || '';
+  if (campos.tipo) $('f-' + campos.tipo).checked = true;
+  $('f-' + (campos.ciclo || 'mensal')).checked = true;
+  $('t-ficha').textContent = dados.nova ? 'Nova assinatura' : 'Editar assinatura';
+  $('apagar').hidden = dados.nova;
+  ajustarDia();
+  if (!$('ficha').open) $('ficha').showModal();
+  $('ficha').scrollTop = 0;
+}
+const nova = tipo => { abrir({ id: novoId(), criadoEm: null, nova: true }, { tipo }); $('nome').focus(); };
+
+$('nova').addEventListener('click', () => nova());
+$('comecos').addEventListener('click', e => { const b = e.target.closest('[data-tipo]'); if (b) nova(b.dataset.tipo); });
+$('lista').addEventListener('click', e => {
+  const a = assinaturas.get(e.target.closest('[data-id]')?.dataset.id);
+  if (a) abrir({ id: a.id, criadoEm: a.criadoEm || null, nova: false },
+    { ...a, valor: (a.centavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) });
+});
+$('fechar').addEventListener('click', () => $('ficha').close());
+$('ficha').addEventListener('cancel', e => { if (ocupado) e.preventDefault(); });
+$('ficha').addEventListener('close', () => { ficha = null; });
+
+$('nome').addEventListener('input', () => {
+  falha('nome');
+  const achado = Object.keys(CONHECIDOS).find(n => n.toLowerCase() === $('nome').value.trim().toLowerCase());
+  if (achado && !$('form').elements.tipo.value) { $('f-' + CONHECIDOS[achado]).checked = true; falha('tipo'); }
+});
+$('valor').addEventListener('input', () => falha('valor'));
+$('form').addEventListener('change', e => {
+  if (e.target.name === 'tipo') falha('tipo');
+  if (e.target.name === 'ciclo' || e.target.matches('select')) { falha('dia'); $('mes-cobranca').removeAttribute('aria-invalid'); ajustarDia(); }
+});
+
+function trabalhar(sim) {
+  ocupado = sim;
+  for (const id of ['salvar', 'apagar', 'fechar']) sim ? $(id).setAttribute('aria-disabled', 'true') : $(id).removeAttribute('aria-disabled');
+  $('fechar').disabled = sim;
+  $('salvar').textContent = sim ? 'Salvando…' : 'Salvar';
+}
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (ocupado || !ficha) return;
+  const c = lerCampos(), nome = c.nome.trim(), centavos = lerValor(c.valor), anual = c.ciclo === 'anual';
+  falha('nome', nome ? '' : 'Digite o nome do serviço.');
+  falha('tipo', c.tipo ? '' : 'Escolha um tipo.');
+  falha('valor', centavos ? '' : c.valor.trim() ? 'Use um valor como 25 ou 25,90, até R$ 999.999,99.' : 'Digite o valor da cobrança.');
+  falha('dia', !c.dia ? 'Escolha o dia da cobrança.' : anual && !c.mes ? 'Escolha o mês da cobrança.' : '');
+  if (c.dia) $('dia').removeAttribute('aria-invalid');
+  anual && !c.mes ? $('mes-cobranca').setAttribute('aria-invalid', 'true') : $('mes-cobranca').removeAttribute('aria-invalid');
+  falha('salvar');
+  if (!nome) return $('nome').focus();
+  if (!c.tipo) return $('f-streaming').focus();
+  if (!centavos) return $('valor').focus();
+  if (!c.dia) return $('dia').focus();
+  if (anual && !c.mes) return $('mes-cobranca').focus();
+  if (!guarda) return falha('salvar', 'Ainda não foi salvo: seus dados não abriram. Tente de novo em instantes.');
+
+  const { id, criadoEm } = ficha; // tentar de novo usa o mesmo id e não duplica
+  const dados = { nome, tipo: c.tipo, centavos, ciclo: c.ciclo, dia: Number(c.dia), mes: anual ? Number(c.mes) : null, criadoEm: criadoEm || Date.now() };
+  trabalhar(true);
+  try {
+    await guarda.por(id, dados);
+    assinaturas.set(id, { ...dados, id }); desenhar();
+    $('ficha').close();
+    linha(id)?.focus({ preventScroll: true });
+    recado(`${nome} salvo, ${real(centavos)} por ${anual ? 'ano' : 'mês'}`);
+  } catch (erro) {
+    falha('salvar', erro?.code === 'quota_exceeded' ? 'Não salvou: o espaço do app está cheio.' : 'Não salvou. O que você digitou continua aqui; confira a internet e tente de novo.');
+  }
+  trabalhar(false);
+});
+
+$('apagar').addEventListener('click', async () => {
+  const a = ficha && assinaturas.get(ficha.id);
+  if (!a || ocupado) return;
+  if (!guarda) return falha('salvar', 'Não apagou: seus dados não estão disponíveis agora.');
+  const { id, ...dados } = a;
+  trabalhar(true); $('salvar').textContent = 'Apagando…';
+  try {
+    await guarda.tirar(id);
+    assinaturas.delete(id); desenhar();
+    $('ficha').close(); $('t-lista').focus({ preventScroll: true });
+    const devolver = async () => {
+      try { await guarda.por(id, dados); assinaturas.set(id, a); desenhar(); recado(`${a.nome} de volta na lista`); }
+      catch { recado('Não consegui desfazer. Tente de novo.', devolver); }
+    };
+    recado(`${a.nome} apagado`, devolver);
+  } catch { falha('salvar', 'Não apagou. Confira a internet e tente de novo.'); }
+  trabalhar(false);
+});
+$('desfazer').addEventListener('click', () => { const f = aoDesfazer; aoDesfazer = null; $('recado').hidden = true; f?.(); });
+$('testar').addEventListener('click', guardaTeste);
+
+const ORDEM = 'controle-de-assinaturas-ordem';
+$('ordem').addEventListener('change', e => { try { localStorage.setItem(ORDEM, e.target.value); } catch {} desenhar(); });
+try { if (localStorage.getItem(ORDEM) === 'valor') $('o-valor').checked = true; } catch {}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) desenhar(); }); // "hoje" muda à meia-noite
+setInterval(() => { if ($('dias').dataset.dia !== hoje()) { $('dias').dataset.dia = hoje(); desenhar(); } }, 60000);
+
+/* uma versão nova recarrega a página: o cadastro aberto volta como estava */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ficha ? { ficha, campos: lerCampos() } : {});
+function comecar(antes) {
+  iniciar();
+  if (antes?.ficha && antes.campos) abrir(antes.ficha, antes.campos);
+}
+hot?.ready ? hot.ready(comecar) : comecar(hot?.data);
+}
+</script>
+</body>
+</html>
