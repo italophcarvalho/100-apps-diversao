@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planejador de cardápio</title>
+<meta name="claude:search" content="App em português para planejar almoço e jantar de segunda a domingo. A pessoa escolhe ou cria os pratos, ajusta os ingredientes e o número de pessoas, e a lista de compras sai pronta, com ingredientes repetidos somados, separada por seção do mercado e com caixinhas para marcar o que já comprou. Faixa cor de beterraba com sete pratos que se enchem conforme a semana é planejada, feito para celular. Também: cardápio semanal, meal planner, lista de mercado, grocery list.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500..800&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --toalha:light-dark(#fff,#171114);--tinta:light-dark(#23141b,#f7eff2);--apoio:light-dark(#69565f,#b9a7af);
+  --linha:light-dark(#e8dde2,#3a2c33);--campo:light-dark(#f6f1f3,#261c21);--servido:light-dark(#fae9f0,#3d1a2a);
+  --beterraba:light-dark(#8a1c4a,#6b1539);--milho:#ffc93c;--casca:#fff;
+  --acao:light-dark(#8a1c4a,#f2a9c6);--sobre-acao:light-dark(#fff,#2b0a19);
+  --erro:light-dark(#b3261e,#ff9a92);--solta:cubic-bezier(.23,1,.32,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--toalha);color:var(--tinta);font:500 16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0;padding:0}
+ul{list-style:none}
+button,input{font:inherit;color:inherit}
+button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}
+svg.i{display:block;width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--acao);outline-offset:2px}
+.miolo{width:min(100%,1160px);margin:auto;padding-inline:16px}
+.redondo{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px}
+
+/* Faixa: a semana em sete pratos. Metade esquerda é o almoço; direita, o jantar. */
+header{padding-block:12px 20px;background:var(--beterraba);color:var(--casca)}
+header :focus-visible{outline-color:var(--milho)}
+h1{font-size:16px;font-weight:700}
+.semana{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+#ir-hoje{flex:1;min-height:52px;text-align:left;line-height:1.1}
+#ir-hoje b{display:block;font-size:clamp(25px,7.4vw,38px);font-weight:800;letter-spacing:-.03em}
+.semana .redondo{background:#ffffff1f}
+#pratos{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:16px -4px 0}
+#pratos button{display:grid;justify-items:center;gap:6px;padding-block:6px;border-radius:12px;font-size:14px;font-weight:600;line-height:1}
+#pratos svg{width:min(100% - 8px,64px);aspect-ratio:1}
+#pratos .aro{fill:none;stroke:var(--casca);stroke-width:1.6}
+#pratos .meia{fill:#ffffff24}
+#pratos .cheia{fill:var(--milho)}
+#pratos .hoje{color:var(--milho);font-weight:800}
+#resumo{margin-top:12px;font-weight:600}
+
+main{display:grid;gap:40px;padding-block:24px 120px}
+h2{font-size:22px;font-weight:800;line-height:1.2;letter-spacing:-.02em}
+.botao{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding:8px 20px;border-radius:14px;background:var(--acao);color:var(--sobre-acao);font-weight:700}
+.leve{min-height:44px;padding:8px 14px;border-radius:12px;background:var(--campo);font-weight:700}
+.leve[aria-pressed=true]{background:var(--acao);color:var(--sobre-acao)}
+.botao:active,.leve:active,.prato:active{transform:scale(.98)}
+.falha{font-size:15px;font-weight:700;color:var(--erro)}
+.apagar{color:var(--erro)}
+
+/* Cardápio */
+#dias{display:grid;gap:20px;margin-top:16px}
+#dias li{scroll-margin-top:16px}
+#dias h3{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;font-size:17px;font-weight:700}
+#dias h3 span{font-size:15px;font-weight:500;color:var(--apoio)}
+#dias .agora span{font-weight:700;color:var(--acao)}
+.dupla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.prato{display:flex;flex-direction:column;gap:2px;min-height:88px;padding:10px 12px;border-radius:14px;background:var(--servido);text-align:left}
+.prato small{font-size:14px;line-height:1.3;color:var(--apoio)}
+.prato b{font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.prato .fim{margin-top:auto;padding-top:4px}
+.prato.vazio{align-items:flex-start;justify-content:space-between;background:none;box-shadow:inset 0 0 0 1px var(--linha)}
+.prato.vazio svg{color:var(--acao)}
+#repetir{width:100%;margin-top:14px}
+
+/* Compras */
+.titulo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+#conta{font-weight:600;color:var(--apoio)}
+#trilho{height:8px;margin-top:10px;border-radius:4px;background:var(--campo);overflow:hidden}
+#trilho i{display:block;height:100%;border-radius:4px;background:var(--acao);transform-origin:left}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.juntar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#f-extra{margin-top:14px}
+.campo{width:100%;height:52px;padding-inline:14px;border:0;border-radius:14px;background:var(--campo);font-weight:600}
+.campo::placeholder{color:var(--apoio);opacity:1;font-weight:500}
+.juntar .leve{min-height:52px;border-radius:14px}
+#lista h3{padding-block:24px 4px;font-size:15px;font-weight:700;color:var(--acao)}
+#lista li{display:flex;align-items:center;border-bottom:1px solid var(--linha)}
+#lista label{flex:1;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:2px 12px;min-height:60px;padding-block:9px;cursor:pointer;touch-action:manipulation}
+#lista input{appearance:none;display:grid;place-items:center;width:28px;height:28px;margin:0;border:2px solid var(--apoio);border-radius:9px;cursor:pointer}
+#lista input:checked{border-color:var(--acao);background:var(--acao)}
+#lista input:checked::after{content:"";width:7px;height:13px;margin-top:-3px;border:solid var(--sobre-acao);border-width:0 3px 3px 0;rotate:42deg}
+#lista .nome{font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+#lista .nome small{display:inline-block;width:100%;font-size:14px;font-weight:500;line-height:1.35;color:var(--apoio)}
+#lista .quanto{max-width:34vw;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+#lista .feito .nome,#lista .feito .quanto{color:var(--apoio);font-weight:500;text-decoration:line-through}
+#lista .redondo{margin-right:-10px;color:var(--apoio)}
+#lista>p{margin-top:20px;padding:18px 16px;border-radius:14px;background:var(--campo);text-wrap:pretty}
+
+#aviso{display:grid;gap:12px;padding:16px;border-radius:14px;background:var(--campo)}
+#aviso .leve{justify-self:start;background:var(--toalha)}
+#onde{font-size:14px;color:var(--apoio)}
+
+nav{position:fixed;inset:auto 0 0;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 16px 10px;background:var(--toalha);box-shadow:0 -1px var(--linha)}
+nav button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;font-weight:700;color:var(--apoio)}
+nav [aria-pressed=true]{background:var(--servido);color:var(--tinta)}
+#falta{min-width:24px;padding:1px 7px;border-radius:12px;background:var(--acao);color:var(--sobre-acao);font-size:14px;font-variant-numeric:tabular-nums}
+
+/* Escolher e ajustar um prato */
+dialog{width:min(100%,520px);max-width:none;height:92dvh;max-height:92dvh;margin:auto auto 0;padding:12px 16px 0;overflow:hidden;border:0;border-radius:24px 24px 0 0;background:var(--toalha);color:var(--tinta)}
+dialog[open]{display:flex;flex-direction:column;gap:12px}
+dialog::backdrop{background:#0009}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.topo .redondo{margin-right:-10px}
+.gente{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.passo{display:flex;align-items:center;border-radius:12px;background:var(--campo)}
+.passo output{min-width:84px;font-weight:700;text-align:center}
+#escolher,#ajustar{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}
+#opcoes,.rolagem{flex:1;overflow-y:auto;margin-inline:-16px;padding:0 16px 24px;overscroll-behavior:contain}
+#opcoes h3{padding-block:14px 2px;font-size:15px;font-weight:700;color:var(--apoio)}
+#opcoes li button{display:block;width:100%;min-height:60px;padding-block:10px;border-bottom:1px solid var(--linha);text-align:left}
+#opcoes li b{display:block;font-weight:700}
+#opcoes li small{display:block;overflow:hidden;font-size:14px;color:var(--apoio);white-space:nowrap;text-overflow:ellipsis}
+#opcoes li button:focus-visible{outline-offset:-3px}
+.rolagem{display:grid;align-content:start;gap:18px;padding-top:2px}
+.rotulo{display:block;margin-bottom:6px;font-weight:700}
+.dica{margin-top:6px;font-size:14px;color:var(--apoio)}
+#itens li{display:flex;align-items:center;border-bottom:1px solid var(--linha)}
+#itens .item{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding-block:8px;text-align:left;font-weight:600;overflow-wrap:anywhere}
+#itens .item span:last-child{flex:none;max-width:45%;color:var(--apoio);text-align:right}
+#itens .redondo{margin-right:-10px;color:var(--apoio)}
+#itens li.mexendo{background:var(--servido)}
+.pe{display:grid;gap:8px;margin-inline:-16px;padding:10px 16px 16px;box-shadow:0 -1px var(--linha)}
+.pe div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+
+#recado{position:fixed;inset:8px 16px auto;z-index:2;width:fit-content;max-width:min(460px,100% - 32px);margin-inline:auto;display:flex;align-items:center;gap:8px;padding:6px 18px;border-radius:14px;background:var(--tinta);color:var(--toalha);box-shadow:0 8px 24px #0004}
+#recado span{padding-block:9px;overflow-wrap:anywhere}
+#recado button{flex:none;min-height:44px;margin-right:-10px;padding-inline:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+#recado :focus-visible{outline-color:currentColor}
+
+@media(max-width:959px){main:not(.na-lista) #compras,main.na-lista #cardapio{display:none}}
+@media(min-width:560px){
+  dialog{height:min(760px,90dvh);margin-block:auto;border-radius:24px;padding-inline:24px}
+  #opcoes,.rolagem,.pe{margin-inline:-24px;padding-inline:24px}
+  .prato{padding:12px 16px}
+}
+@media(min-width:760px){
+  .miolo{padding-inline:32px}
+  header{padding-block:20px 24px}
+  header .miolo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:end;column-gap:40px}
+  #pratos{grid-area:1/2/4/3;margin-top:0}
+}
+@media(min-width:960px){
+  nav{display:none}
+  main{grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px 56px;align-items:start;padding-block:36px 64px}
+  .larga{grid-column:1/-1}
+  #dias{gap:10px}
+  #dias li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px}
+  #dias h3{display:grid;align-content:start;gap:0;margin:10px 0 0}
+  #lista .quanto{max-width:180px}
+}
+@media(hover:hover){.prato:hover{box-shadow:inset 0 0 0 2px var(--acao)}}
+@media(prefers-reduced-motion:no-preference){
+  #trilho i{transition:transform .25s var(--solta)}
+  #pratos .meia{transition:fill .25s}
+}
+@media(prefers-reduced-motion:reduce){.botao:active,.leve:active,.prato:active{transform:none}}
+@media(forced-colors:active){.prato,.leve,.campo,.passo,#trilho{border:1px solid}#pratos .cheia{fill:Highlight}#trilho i{background:Highlight;forced-color-adjust:none}}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-antes" viewBox="0 0 24 24"><path d="m14.500 6-6 6 6 6"/></symbol>
+  <symbol id="i-depois" viewBox="0 0 24 24"><path d="m9.500 6 6 6-6 6"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5.500v13M5.500 12h13"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5.500 12h13"/></symbol>
+  <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6.500 6.500 11 11M17.500 6.500l-11 11"/></symbol>
+  <symbol id="i-prato" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/></symbol>
+  <symbol id="i-lista" viewBox="0 0 24 24"><path d="m4 7 1.500 1.500L8.500 5.500M4 16l1.500 1.500 3-3M12.500 7H20M12.500 16H20"/></symbol>
+</svg>
+
+<header>
+  <div class="miolo">
+    <h1>Planejador de cardápio</h1>
+    <div class="semana">
+      <button type="button" id="ir-hoje"><span id="qual"></span><b id="datas"></b></button>
+      <button type="button" class="redondo" id="antes" aria-label="Semana anterior"><svg class="i" aria-hidden="true"><use href="#i-antes"/></svg></button>
+      <button type="button" class="redondo" id="depois" aria-label="Próxima semana"><svg class="i" aria-hidden="true"><use href="#i-depois"/></svg></button>
+    </div>
+    <div id="pratos" role="group" aria-label="Dias da semana"></div>
+    <p id="resumo" role="status">Abrindo seu cardápio…</p>
+  </div>
+</header>
+
+<main class="miolo" id="tela">
+  <div id="aviso" class="larga" role="status" hidden>
+    <p id="aviso-texto"></p>
+    <button type="button" class="leve" id="testar" hidden>Testar sem salvar</button>
+  </div>
+
+  <section id="cardapio" aria-labelledby="t-cardapio">
+    <h2 id="t-cardapio">Cardápio</h2>
+    <button type="button" class="leve" id="repetir" hidden>Repetir a semana anterior</button>
+    <ul id="dias"></ul>
+  </section>
+
+  <section id="compras" aria-labelledby="t-compras">
+    <div class="titulo"><h2 id="t-compras">Lista de compras</h2><span id="conta" role="status"></span></div>
+    <div id="trilho" aria-hidden="true" hidden><i></i></div>
+    <div class="acoes" id="acoes" hidden>
+      <button type="button" class="leve" id="so-falta" aria-pressed="false">Só o que falta</button>
+      <button type="button" class="leve" id="copiar">Copiar lista</button>
+    </div>
+    <form id="f-extra" class="juntar" novalidate autocomplete="off">
+      <input class="campo" id="extra" type="text" maxlength="200" placeholder="Outro item, como café" aria-label="Outro item para a lista" aria-describedby="e-extra" enterkeyhint="done">
+      <button class="leve">Incluir</button>
+    </form>
+    <p class="falha" id="e-extra" role="alert" hidden></p>
+    <div id="lista"></div>
+  </section>
+
+  <p id="onde" class="larga" role="status"></p>
+</main>
+
+<nav id="abas" aria-label="Telas">
+  <button type="button" data-tela="cardapio" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-prato"/></svg>Cardápio</button>
+  <button type="button" data-tela="compras" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-lista"/></svg>Compras<span id="falta" hidden></span></button>
+</nav>
+
+<dialog id="d-prato" aria-labelledby="t-prato">
+  <div class="topo"><h2 id="t-prato"></h2><button type="button" class="redondo" id="fechar" aria-label="Fechar"><svg class="i" aria-hidden="true"><use href="#i-fechar"/></svg></button></div>
+  <div class="gente">
+    <span>Ingredientes para</span>
+    <div class="passo">
+      <button type="button" class="redondo" id="menos-gente" aria-label="Uma pessoa a menos"><svg class="i" aria-hidden="true"><use href="#i-menos"/></svg></button>
+      <output id="pessoas"></output>
+      <button type="button" class="redondo" id="mais-gente" aria-label="Uma pessoa a mais"><svg class="i" aria-hidden="true"><use href="#i-mais"/></svg></button>
+    </div>
+  </div>
+  <div id="escolher">
+    <input class="campo" id="busca" type="search" maxlength="60" placeholder="Buscar ou criar um prato" aria-label="Buscar ou criar um prato" autocomplete="off" enterkeyhint="search">
+    <div id="opcoes"></div>
+  </div>
+  <form id="ajustar" novalidate autocomplete="off" hidden>
+    <div class="rolagem">
+      <div><label class="rotulo" for="nome">Prato</label><input class="campo" id="nome" type="text" maxlength="60" aria-describedby="e-prato" enterkeyhint="next"></div>
+      <div>
+        <label class="rotulo" for="novo-item">Ingredientes</label>
+        <div class="juntar">
+          <input class="campo" id="novo-item" type="text" maxlength="400" placeholder="500 g de carne moída" aria-describedby="dica-item e-item" enterkeyhint="done">
+          <button type="button" class="leve" id="por-item">Incluir</button>
+        </div>
+        <p class="falha" id="e-item" role="alert" hidden></p>
+        <p class="dica" id="dica-item">A quantidade é opcional. Separe vários com vírgula.</p>
+        <ul id="itens"></ul>
+      </div>
+    </div>
+    <div class="pe">
+      <p class="falha" id="e-prato" role="alert" hidden></p>
+      <button class="botao">Salvar prato</button>
+      <div><button type="button" class="leve" id="trocar">Trocar prato</button><button type="button" class="leve apagar" id="tirar">Tirar do dia</button></div>
+    </div>
+  </form>
+</dialog>
+
+<div id="recado" hidden><span id="recado-texto" role="status"></span><button type="button" id="recado-acao"></button></div>
+
+<script>
+{
+/* regras: funções puras, testadas em tests/regras.test.mjs */
+// Um dia é um número inteiro (dias desde 1970), sem fuso nem horário de verão.
+const DIA = 864e5, NOME_MAXIMO = 60, GENTE_MAXIMA = 20;
+function numero(s) { const [a, m, d] = s.split('-').map(Number); return Date.UTC(a, m - 1, d) / DIA; }
+function texto(n) { return new Date(n * DIA).toISOString().slice(0, 10); }
+function diaLocal(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DIA; }
+// Segunda-feira da semana (1970-01-01 foi quinta).
+function semanaDe(n) { return n - (n + 3) % 7; }
+function semAcento(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+
+// Junta duas gravações: objetos campo a campo; o resto (listas, null) substitui. Igual ao update do banco.
+function objeto(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function juntar(a, b) {
+  const r = { ...a };
+  for (const [k, v] of Object.entries(b ?? {})) r[k] = objeto(v) ? juntar(objeto(r[k]) ? r[k] : {}, v) : v;
+  return r;
+}
+
+// Cada unidade: [singular, plural, outras formas de escrever]. kg e litro viram g e ml para poderem somar.
+const UNIDADES = {
+  g: ['g', 'g', 'gr grama gramas'], ml: ['ml', 'ml', ''], un: ['un', 'un', 'und unid unidade unidades'],
+  sopa: ['colher (sopa)', 'colheres (sopa)', 'colher colheres'], cha: ['colher (chá)', 'colheres (chá)', ''],
+  xicara: ['xícara', 'xícaras', 'xicaras'], copo: ['copo', 'copos', 'copos'], dente: ['dente', 'dentes', 'dentes'],
+  lata: ['lata', 'latas', 'latas'], pacote: ['pacote', 'pacotes', 'pacotes pct pcts'], caixa: ['caixa', 'caixas', 'caixas cx caixinha caixinhas'],
+  sache: ['sachê', 'sachês', 'saches'], vidro: ['vidro', 'vidros', 'vidros'], garrafa: ['garrafa', 'garrafas', 'garrafas'],
+  bandeja: ['bandeja', 'bandejas', 'bandejas'], maco: ['maço', 'maços', 'macos'], pe: ['pé', 'pés', 'pes'],
+  fatia: ['fatia', 'fatias', 'fatias'], folha: ['folha', 'folhas', 'folhas'], pitada: ['pitada', 'pitadas', 'pitadas'],
+};
+const FORMAS = new Map(Object.entries(UNIDADES).flatMap(([u, [, , formas]]) => [u, ...formas.split(' ')].filter(f => f && f !== 'cha').map(f => [f, [u, 1]])));
+for (const f of ['kg', 'kgs', 'quilo', 'quilos', 'kilo', 'kilos']) FORMAS.set(f, ['g', 1000]);
+for (const f of ['l', 'lt', 'litro', 'litros']) FORMAS.set(f, ['ml', 1000]);
+FORMAS.delete('sopa');
+const FRACOES = { '½': .5, '¼': .25, '¾': .75 }, POR_EXTENSO = { meio: .5, meia: .5, um: 1, uma: 1, dois: 2, duas: 2, tres: 3 };
+function decimal(s) { return /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replaceAll('.', '')) : Number(s.replace(',', '.')); }
+
+// "500 g de carne moída" -> { n: 'Carne moída', q: 500, u: 'g' }. Sem quantidade: { n, q: null, u: null }. Ilegível: null.
+function lerItem(s) {
+  let t = String(s).trim().replace(/\s+/g, ' ').replace(/^[-•*]\s*/, ''), q = null, m;
+  if ((m = t.match(/^(?:(\d+) )?(\d+)\/([1-9]\d*)(?!\d)\s*/))) q = Number(m[1] ?? 0) + m[2] / m[3];
+  else if ((m = t.match(/^(\d+)? ?([½¼¾])\s*/))) q = Number(m[1] ?? 0) + FRACOES[m[2]];
+  else if ((m = t.match(/^(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)(?![\d.,/])\s*/))) q = decimal(m[1]);
+  else if ((m = t.match(/^(\S+) /)) && Object.hasOwn(POR_EXTENSO, semAcento(m[1]))) q = POR_EXTENSO[semAcento(m[1])];
+  else {
+    // "Arroz 2 kg": quantidade no fim só vale com unidade, para não confundir com "arroz tipo 1".
+    m = t.match(/^(.*?)[\s:-]+(\d+(?:[.,]\d+)?)\s*(\p{L}+)\.?$/u);
+    if (m && FORMAS.has(semAcento(m[3]))) return lerItem(`${m[2]} ${m[3]} ${m[1]}`);
+    return nomear(t, null, null);
+  }
+  if (!(q > 0 && q < 1e5)) return null;
+  const palavras = t.slice(m[0].length).split(' '), forma = FORMAS.get(semAcento(palavras[0]).replace(/\.$/, ''));
+  if (!forma) return nomear(palavras.join(' '), q, 'un');
+  let [u, vezes] = forma, resto = palavras.slice(1).join(' ');
+  if (u === 'sopa') {
+    const tipo = resto.match(/^(?:de )?\(?(?:de )?(sopa|ch[aá]|sobremesa)\)?(?= |$)/i);
+    if (tipo) { if (/^ch/i.test(tipo[1])) u = 'cha'; resto = resto.slice(tipo[0].length); }
+  }
+  // "1 lata" sem dizer de quê: a própria palavra é o item.
+  return nomear(resto.trim().replace(/^d[eao]s? /i, ''), +(q * vezes).toFixed(3), u) ?? nomear(palavras.join(' '), q, 'un');
+}
+function nomear(n, q, u) {
+  n = n.trim().replace(/[.,;:]+$/, '');
+  return /\p{L}/u.test(n) && n.length <= NOME_MAXIMO ? { n: n[0].toUpperCase() + n.slice(1), q, u } : null;
+}
+// Vírgula separa itens, menos dentro de número ("1,5 kg").
+function lerItens(s) { return String(s).split(/\n|;|,(?!\d)/).filter(p => p.trim()).map(lerItem); }
+
+const mostrarNumero = q => q.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+function quantia(q, u) {
+  if (u === 'g' && q >= 1000) return `${(q / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}\u00a0kg`;
+  if (u === 'ml' && q >= 1000) return `${(q / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}\u00a0L`;
+  return `${mostrarNumero(q)}\u00a0${UNIDADES[u][q > 1 ? 1 : 0]}`;
+}
+// Item -> texto que lerItem entende de volta.
+function escreverItem({ n, q, u }) {
+  if (!q) return n;
+  const nome = n[0].toLowerCase() + n.slice(1), valor = quantia(q, u).replace('\u00a0', ' ').replace(/\.(?=\d{3})/g, '');
+  return u === 'un' ? `${valor.replace(' un', '')} ${nome}` : `${valor} de ${nome}`;
+}
+// Muda o número de pessoas: peso arredonda de 5 em 5; o que se conta, de meio em meio.
+function ajustarQuantia(porPessoa, pessoas, u) {
+  const q = porPessoa * pessoas;
+  if (u === 'g' || u === 'ml') return q >= 50 ? Math.round(q / 5) * 5 : Math.max(1, Math.round(q));
+  return Math.max(.5, Math.ceil(q * 2 - 1e-6) / 2);
+}
+function escalar(itens, de, para) { return de === para ? itens : itens.map(i => i.q ? { ...i, q: ajustarQuantia(i.q / de, para, i.u) } : i); }
+
+// Chave que reconhece o mesmo ingrediente: sem acento, no singular e sem "de".
+const IGUAIS = { mucarela: 'mussarela', mozarela: 'mussarela', mozzarella: 'mussarela', aipim: 'mandioca', macaxeira: 'mandioca' };
+function singular(p) {
+  if (p.length > 3 && p.endsWith('s') && !/^(gas|mais|lapis|ananas)$/.test(p)) {
+    p = /[oa]es$/.test(p) ? p.slice(0, -3) + 'ao' : /[rz]es$/.test(p) ? p.slice(0, -2) : /[aeo]is$/.test(p) ? p.slice(0, -2) + 'l' : p.slice(0, -1);
+  }
+  return p.replace(/n$/, 'm');
+}
+function chave(n) {
+  const palavras = semAcento(n).split(/[^a-z0-9]+/).filter(p => p && !/^(d[eao]s?|e|com|para)$/.test(p)).map(singular).map(p => IGUAIS[p] ?? p);
+  return palavras.join('-') || semAcento(n).replace(/\s/g, '-');
+}
+
+// Seções do mercado. A primeira regra que bate vence, por isso "leite de coco" vem antes de "leite".
+const SECOES = ['Hortifrúti', 'Carnes e peixes', 'Frios, leite e ovos', 'Padaria', 'Mercearia', 'Outros'];
+const REGRAS = [
+  ['Mercearia', 'molho, extrato, leite de coco, leite em pó, leite condensado, batata palha, pimenta do reino, caldo, farinha, azeite, óleo, vinagre, macarrão, massa, goma, creme de cebola, atum, sardinha, tomate pelado, doce de leite'],
+  ['Padaria', 'pão, pãozinho, bisnaguinha, torrada, bolo'],
+  ['Frios, leite e ovos', 'leite, queijo, mussarela, parmesão, presunto, manteiga, margarina, requeijão, iogurte, ovo, nata, ricota, catupiry, cottage, peito de peru, mortadela, salame'],
+  ['Carnes e peixes', 'carne, bife, frango, galinha, coxa, sobrecoxa, linguiça, calabresa, salsicha, bacon, peixe, tilápia, salmão, bacalhau, pescada, camarão, costela, costelinha, porco, bisteca, lombo, pernil, patinho, acém, músculo, alcatra, picanha, cupim, peru, hambúrguer'],
+  ['Hortifrúti', 'alface, rúcula, agrião, espinafre, couve, repolho, brócolis, tomate, cebola, cebolinha, alho, batata, batata-doce, mandioca, mandioquinha, inhame, cenoura, beterraba, abobrinha, abóbora, chuchu, berinjela, pepino, pimentão, pimenta, quiabo, vagem, jiló, maxixe, rabanete, cogumelo, champignon, gengibre, salsa, salsinha, coentro, cheiro verde, hortelã, manjericão, alecrim, limão, laranja, banana, maçã, mamão, manga, abacaxi, abacate, melancia, melão, uva, morango, pera, maracujá, fruta, verdura, legume'],
+  ['Mercearia', 'arroz, feijão, sal, açúcar, café, lentilha, grão de bico, ervilha, milho, flocão, cuscuz, aveia, fubá, polvilho, tapioca, ketchup, mostarda, maionese, shoyu, azeitona, palmito, orégano, louro, colorau, cominho, páprica, curry, tempero, fermento, biscoito, bolacha, chocolate, mel, suco, vinho, granola, castanha, amendoim, leite de soja'],
+].map(([secao, nomes]) => [secao, nomes.split(', ').map(n => `-${chave(n)}-`)]);
+function secaoDe(k) { return REGRAS.find(([, nomes]) => nomes.some(n => `-${k}-`.includes(n)))?.[0] ?? 'Outros'; }
+
+// Registro salvo -> semana conferida. Refeições: d0a (almoço de segunda) até d6j (jantar de domingo); null é refeição tirada.
+function conferirItem(i) {
+  if (!objeto(i) || typeof i.n !== 'string' || !i.n.trim() || i.n.length > NOME_MAXIMO) return null;
+  const vale = Number.isFinite(i.q) && i.q > 0 && Object.hasOwn(UNIDADES, i.u);
+  return { n: i.n, q: vale ? i.q : null, u: vale ? i.u : null };
+}
+function lerSemana(r) {
+  const refeicoes = {}, extras = {}, comprados = {};
+  for (const [k, v] of Object.entries(r?.refeicoes ?? {})) {
+    if (!/^d[0-6][aj]$/.test(k) || typeof v?.nome !== 'string' || !v.nome.trim()) continue;
+    refeicoes[k] = { nome: v.nome.slice(0, NOME_MAXIMO), pessoas: v.pessoas >= 1 && v.pessoas <= GENTE_MAXIMA ? Math.round(v.pessoas) : 2, em: Number(v.em) || 0, itens: (Array.isArray(v.itens) ? v.itens : []).map(conferirItem).filter(Boolean) };
+  }
+  for (const [k, v] of Object.entries(r?.extras ?? {})) { const i = conferirItem(v); if (i) extras[k] = i; }
+  for (const [k, v] of Object.entries(r?.comprados ?? {})) if (typeof v === 'string') comprados[k] = v;
+  return { refeicoes, extras, comprados };
+}
+
+// Junta os ingredientes da semana: uma linha por ingrediente, somando o que tem a mesma unidade.
+const INTEIROS = new Set(['un', 'dente', 'lata', 'pacote', 'caixa', 'sache', 'vidro', 'garrafa', 'bandeja', 'maco', 'pe']);
+function montarLista({ refeicoes, extras, comprados }) {
+  const mapa = new Map();
+  const por = (i, prato, extra) => {
+    const k = chave(i.n), x = mapa.get(k) ?? { k, nome: i.n, soma: {}, pratos: [], extras: [] };
+    if (i.n.length < x.nome.length) x.nome = i.n; // o nome mais curto costuma ser o singular
+    if (i.q) x.soma[i.u] = (x.soma[i.u] ?? 0) + i.q;
+    if (extra) x.extras.push(extra); else if (!x.pratos.includes(prato)) x.pratos.push(prato);
+    mapa.set(k, x);
+  };
+  for (const s of Object.keys(refeicoes).sort()) for (const i of refeicoes[s].itens) por(i, refeicoes[s].nome);
+  for (const id of Object.keys(extras).sort()) por(extras[id], null, id);
+  return [...mapa.values()].map(({ soma, ...x }) => {
+    // No mercado não se compra meia cebola: o que se conta sobe para o inteiro.
+    const partes = Object.keys(UNIDADES).filter(u => soma[u]).map(u => [u, INTEIROS.has(u) ? Math.ceil(soma[u] - 1e-6) : +soma[u].toFixed(2)]);
+    const marca = comprados[x.k], tem = new Map((marca ?? '').split('|').map(p => p.split(':')).map(([u, q]) => [u, Number(q) || 0]));
+    const falta = partes.map(([u, q]) => [u, +(q - (tem.get(u) ?? 0)).toFixed(2)]).filter(([, q]) => q > 0);
+    const comprado = marca !== undefined && !falta.length, parcial = !comprado && partes.some(([u]) => tem.get(u) > 0);
+    // Se o cardápio cresceu depois da compra, aparece só a diferença.
+    return { ...x, partes, comprado, parcial, mostrar: parcial ? falta : partes, secao: secaoDe(x.k) };
+  }).sort((a, b) => SECOES.indexOf(a.secao) - SECOES.indexOf(b.secao) || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+// O que fica salvo ao marcar: quanto foi comprado, para perceber se depois faltar mais.
+function marcaDe(partes) { return partes.map(([u, q]) => `${u}:${q}`).join('|') || '-'; }
+const somar = partes => partes.map(([u, q]) => quantia(q, u)).join(' + ');
+function listaEmTexto(itens) {
+  return SECOES.map(s => [s, itens.filter(i => i.secao === s && !i.comprado)]).filter(([, l]) => l.length)
+    .map(([s, l]) => `${s}\n${l.map(i => `- ${i.nome}${i.mostrar.length ? ': ' + somar(i.mostrar).replaceAll('\u00a0', ' ') : ''}`).join('\n')}`).join('\n\n');
+}
+
+// Ideias prontas, com quantidades para 2 pessoas.
+const IDEIAS = Object.entries({
+  'Arroz, feijão e bife': '200 g de arroz; 150 g de feijão; 300 g de bife; 1 cebola; 2 dentes de alho; 1 pé de alface',
+  'Frango grelhado com salada': '350 g de peito de frango; 200 g de arroz; 1 pé de alface; 2 tomates; 1 limão',
+  'Strogonoff de frango': '400 g de peito de frango; 1 caixa de creme de leite; 200 g de arroz; 100 g de batata palha; 1 cebola; 2 colheres de sopa de ketchup',
+  'Macarrão à bolonhesa': '250 g de macarrão; 250 g de carne moída; 1 sachê de molho de tomate; 1 cebola; 2 dentes de alho; 50 g de parmesão',
+  'Carne de panela com batata': '500 g de acém; 3 batatas; 2 cenouras; 1 cebola; 2 dentes de alho; 200 g de arroz',
+  'Peixe assado com legumes': '400 g de filé de tilápia; 2 batatas; 1 cenoura; 1 brócolis; 1 limão',
+  'Frango assado com batata': '600 g de sobrecoxa de frango; 4 batatas; 1 limão; 3 dentes de alho',
+  'Moqueca de peixe': '500 g de filé de tilápia; 200 ml de leite de coco; 1 pimentão; 2 tomates; 1 cebola; 1 maço de coentro; 200 g de arroz',
+  'Baião de dois': '200 g de arroz; 150 g de feijão-de-corda; 150 g de queijo coalho; 150 g de carne de sol; 1 cebola; 1 maço de coentro',
+  'Feijão-tropeiro': '200 g de feijão; 150 g de linguiça calabresa; 100 g de bacon; 100 g de farinha de mandioca; 2 ovos; 1 maço de couve; 1 cebola',
+  'Escondidinho de carne': '500 g de mandioca; 300 g de carne moída; 100 g de muçarela; 1 cebola; 1 tomate; 100 ml de leite',
+  'Lasanha de carne': '250 g de massa de lasanha; 300 g de carne moída; 200 g de presunto; 300 g de muçarela; 2 sachês de molho de tomate; 1 cebola',
+  'Panqueca de carne': '2 ovos; 250 ml de leite; 150 g de farinha de trigo; 250 g de carne moída; 1 sachê de molho de tomate; 1 cebola',
+  'Yakisoba': '250 g de macarrão para yakisoba; 200 g de peito de frango; 1 cenoura; 1 brócolis; 1 pimentão; 50 ml de shoyu',
+  'Risoto de queijo': '200 g de arroz arbóreo; 100 g de parmesão; 1 cebola; 50 g de manteiga; 150 ml de vinho branco',
+  'Omelete com salada': '4 ovos; 80 g de muçarela; 2 tomates; 1 pé de alface',
+  'Sopa de legumes': '2 batatas; 2 cenouras; 1 chuchu; 1 abobrinha; 1 cebola; 100 g de macarrão',
+  'Caldo verde': '4 batatas; 1 maço de couve; 150 g de linguiça calabresa; 1 cebola; 2 dentes de alho',
+  'Cuscuz com ovo e queijo': '200 g de flocão de milho; 4 ovos; 100 g de queijo coalho; 20 g de manteiga',
+  'Tapioca recheada': '200 g de goma de tapioca; 100 g de muçarela; 100 g de presunto; 1 tomate',
+  'Hambúrguer caseiro': '300 g de carne moída; 2 pães de hambúrguer; 4 fatias de queijo prato; 1 tomate; 1 cebola; 1 pé de alface',
+  'Salada com atum': '2 latas de atum; 1 pé de alface; 2 tomates; 1 pepino; 1 lata de milho; 1 limão',
+  'Grão-de-bico com legumes': '250 g de grão-de-bico; 1 berinjela; 1 abobrinha; 1 pimentão; 2 tomates; 1 cebola',
+  'Lentilha com arroz': '200 g de lentilha; 200 g de arroz; 1 cenoura; 2 cebolas; 2 dentes de alho',
+}).map(([nome, itens]) => ({ nome, pessoas: 2, itens: lerItens(itens) }));
+/* fim das regras */
+
+const $ = id => document.getElementById(id);
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const data = (n, opcoes) => new Date(n * DIA).toLocaleDateString('pt-BR', { timeZone: 'UTC', ...opcoes }).replace('.', '');
+const DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'], CURTOS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const TURNOS = { a: 'Almoço', j: 'Jantar' };
+function no(tag, classe, ...filhos) { const e = document.createElement(tag); if (classe) e.className = classe; e.append(...filhos); return e; }
+function botao(classe, ...filhos) { const b = no('button', classe, ...filhos); b.type = 'button'; return b; }
+function icone(nome) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + nome); s.append(u); return s;
+}
+
+let guarda = null, pronto = false, hoje = diaLocal(new Date()), semana = semanaDe(hoje);
+let salvas = new Map();                 // semana (AAAA-MM-DD) -> registro como está no banco
+let esperando = {}, enviando = {};      // mudanças ainda não gravadas, por semana
+let naLista = false, soFalta = false, rascunho = null;
+
+/* ---------- dados na tela ---------- */
+const registro = id => juntar(juntar(salvas.get(id) ?? {}, enviando[id]), esperando[id]);
+const ver = n => lerSemana(registro(texto(n)));
+const todas = () => [...new Set([...salvas.keys(), ...Object.keys(enviando), ...Object.keys(esperando)])].map(id => lerSemana(registro(id)));
+// Pratos já usados em qualquer semana, na versão mais recente de cada um.
+function meusPratos() {
+  const mapa = new Map();
+  for (const s of todas()) for (const r of Object.values(s.refeicoes)) { const k = semAcento(r.nome); if (!(mapa.get(k)?.em >= r.em)) mapa.set(k, r); }
+  return [...mapa.values()].sort((a, b) => b.em - a.em);
+}
+const genteDeSempre = () => meusPratos()[0]?.pessoas ?? 2;
+const onde = slot => `${TURNOS[slot[2]]} de ${DIAS[slot[1]].toLowerCase()}`;
+
+function desenhar() {
+  const s = ver(semana), distancia = (semana - semanaDe(hoje)) / 7, fim = semana + 6;
+  const mesmoMes = texto(semana).slice(0, 7) === texto(fim).slice(0, 7);
+  $('qual').textContent = { '-1': 'Semana passada', 0: 'Esta semana', 1: 'Próxima semana' }[distancia] ?? `Semana de ${data(semana, { year: 'numeric' })}`;
+  $('datas').textContent = `${data(semana, { day: 'numeric', ...(!mesmoMes && { month: 'short' }) })} a ${data(fim, { day: 'numeric', month: 'short' })}`;
+  $('ir-hoje').setAttribute('aria-label', `${$('qual').textContent}, ${$('datas').textContent}${distancia ? '. Voltar para esta semana' : ''}`);
+  desenharPratos(s);
+  if (!pronto) return;
+  const n = Object.keys(s.refeicoes).length;
+  $('resumo').textContent = n === 14 ? 'Semana completa' : n ? `${n} de 14 refeições planejadas` : 'Nenhuma refeição planejada ainda';
+  $('repetir').hidden = n > 0 || !Object.keys(ver(semana - 7).refeicoes).length;
+  desenharDias(s);
+  desenharLista(montarLista(s));
+}
+function desenharPratos(s) {
+  const caixa = $('pratos');
+  if (!caixa.children.length) {
+    // O desenho é fixo; nenhum dado salvo entra neste HTML.
+    caixa.innerHTML = DIAS.map((_, i) => `<button type="button" data-dia="${i}"><span></span><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="aro" cx="20" cy="20" r="18.500"/><path class="meia" d="M18.800 6.500a13.500 13.500 0 0 0 0 27z"/><path class="meia" d="M21.200 6.500a13.500 13.500 0 0 1 0 27z"/></svg></button>`).join('');
+  }
+  [...caixa.children].forEach((b, i) => {
+    const turnos = ['a', 'j'].map(t => !!s.refeicoes[`d${i}${t}`]), agora = semana + i === hoje;
+    b.firstChild.textContent = agora ? 'hoje' : CURTOS[i];
+    b.firstChild.className = agora ? 'hoje' : '';
+    b.querySelectorAll('.meia').forEach((m, j) => m.classList.toggle('cheia', turnos[j]));
+    b.setAttribute('aria-label', `${DIAS[i]}, ${data(semana + i, { day: 'numeric', month: 'long' })}: ${turnos[0] ? 'almoço' : 'sem almoço'} e ${turnos[1] ? 'jantar' : 'sem jantar'}`);
+  });
+}
+function desenharDias(s) {
+  const foco = document.activeElement?.closest?.('.prato')?.dataset.slot;
+  $('dias').replaceChildren(...DIAS.map((dia, i) => {
+    const agora = semana + i === hoje;
+    const celas = Object.keys(TURNOS).map(t => {
+      const slot = `d${i}${t}`, r = s.refeicoes[slot];
+      const b = botao('prato', no('small', '', TURNOS[t]));
+      if (r) b.append(no('b', '', r.nome), no('small', 'fim', r.itens.length ? plural(r.itens.length, 'ingrediente', 'ingredientes') : 'Sem ingredientes'));
+      else { b.classList.add('vazio'); b.append(icone('mais')); b.setAttribute('aria-label', `Escolher ${onde(slot).toLowerCase()}`); }
+      b.dataset.slot = slot;
+      return b;
+    });
+    const li = no('li', agora ? 'agora' : '', no('h3', '', dia + ' ', no('span', '', agora ? 'hoje' : data(semana + i, { day: 'numeric', month: 'short' }))), no('div', 'dupla', ...celas));
+    li.id = 'dia-' + i;
+    return li;
+  }));
+  if (foco) $('dias').querySelector(`[data-slot=${foco}]`)?.focus({ preventScroll: true });
+}
+function desenharLista(itens) {
+  const feitos = itens.filter(i => i.comprado).length, falta = itens.length - feitos;
+  $('conta').textContent = !itens.length ? '' : falta ? `${feitos} de ${itens.length} comprados` : 'Tudo comprado';
+  $('trilho').hidden = $('acoes').hidden = !itens.length;
+  $('trilho').firstElementChild.style.transform = `scaleX(${itens.length ? feitos / itens.length : 0})`;
+  $('so-falta').setAttribute('aria-pressed', soFalta);
+  $('copiar').disabled = !falta;
+  $('falta').textContent = falta; $('falta').hidden = !falta;
+  $('falta').setAttribute('aria-label', plural(falta, 'item falta', 'itens faltam'));
+  const foco = document.activeElement?.closest?.('#lista input')?.dataset.k;
+  const visiveis = soFalta ? itens.filter(i => !i.comprado) : itens;
+  $('lista').replaceChildren(...SECOES.flatMap(secao => {
+    const linhas = visiveis.filter(i => i.secao === secao);
+    return linhas.length ? [no('h3', '', secao), no('ul', '', ...linhas.map(linhaDaLista))] : [];
+  }));
+  if (!itens.length) $('lista').append(no('p', '', 'Escolha os pratos da semana e os ingredientes aparecem aqui, já somados.'));
+  else if (!visiveis.length) $('lista').append(no('p', '', 'Você já comprou tudo desta semana.'));
+  if (foco) [...$('lista').querySelectorAll('input')].find(c => c.dataset.k === foco)?.focus({ preventScroll: true });
+}
+function linhaDaLista(i) {
+  const caixa = no('input'); caixa.type = 'checkbox'; caixa.checked = i.comprado; caixa.dataset.k = i.k;
+  const origem = (i.parcial ? 'Você já comprou uma parte. ' : '') + [...i.pratos, i.extras.length && i.pratos.length && 'item avulso'].filter(Boolean).join(', ');
+  const nome = no('span', 'nome', i.nome); if (origem) nome.append(no('small', '', origem));
+  const li = no('li', i.comprado ? 'feito' : '', no('label', '', caixa, nome, no('span', 'quanto', somar(i.mostrar))));
+  if (i.extras.length) {
+    const x = botao('redondo', icone('fechar')); x.dataset.tirar = i.k; x.setAttribute('aria-label', `Tirar ${i.nome} da lista`); li.append(x);
+  }
+  return li;
+}
+
+let relogio, aoAgir = null;
+function recado(frase, nome, acao) {
+  clearTimeout(relogio);
+  $('recado-texto').textContent = frase;
+  $('recado-acao').hidden = !acao; $('recado-acao').textContent = nome ?? ''; aoAgir = acao ?? null;
+  $('recado').hidden = false;
+  relogio = setTimeout(() => { $('recado').hidden = true; }, acao ? 9000 : 5000);
+}
+function avisar(frase, testar) { $('aviso').hidden = !frase; $('aviso-texto').textContent = frase || ''; $('testar').hidden = !testar; }
+function falha(id, frase) { $(id).textContent = frase || ''; $(id).hidden = !frase; }
+
+/* ---------- gravar ---------- */
+// A mudança aparece na hora e fica anotada no aparelho até o banco confirmar: no mercado o sinal cai.
+let lugar = '', caderno = null, gravando = false, semSinal = false;
+function anotarPendentes() {
+  if (!caderno) return;
+  const tudo = {}; for (const id of new Set([...Object.keys(enviando), ...Object.keys(esperando)])) tudo[id] = juntar(enviando[id] ?? {}, esperando[id]);
+  try { Object.keys(tudo).length ? localStorage.setItem(caderno, JSON.stringify(tudo)) : localStorage.removeItem(caderno); } catch {}
+}
+function situacao() {
+  const pendente = Object.keys(enviando).length || Object.keys(esperando).length;
+  $('onde').textContent = pendente ? (semSinal ? 'Sem conexão. Suas mudanças estão guardadas neste aparelho e serão salvas quando o sinal voltar.' : 'Salvando…') : lugar;
+}
+function mudar(n, parte) {
+  if (!guarda) { recado('Seus dados não estão disponíveis agora. Tente de novo em instantes.'); return false; }
+  const id = texto(n);
+  esperando[id] = juntar(esperando[id] ?? {}, parte);
+  anotarPendentes(); desenhar(); situacao(); gravar();
+  return true;
+}
+async function gravar() {
+  if (gravando || !guarda) return;
+  gravando = true;
+  for (let id, espera = 1000; (id = Object.keys(enviando)[0] ?? Object.keys(esperando)[0]);) {
+    if (!enviando[id]) { enviando[id] = esperando[id]; delete esperando[id]; }
+    try {
+      if (salvas.has(id) || await guarda.existe(id)) await guarda.mudar(id, enviando[id]);
+      else await guarda.por(id, enviando[id]);
+      salvas.set(id, juntar(salvas.get(id) ?? {}, enviando[id]));
+      delete enviando[id]; semSinal = false; espera = 1000;
+    } catch (e) {
+      if (['unavailable', 'resource_exhausted'].includes(e?.code)) {
+        semSinal = true; situacao();
+        await new Promise(r => setTimeout(r, espera + Math.random() * 500)); espera = Math.min(espera * 2, 30000);
+        continue;
+      }
+      // Recusa definitiva: volta a tela ao que está salvo e avisa.
+      delete enviando[id]; desenhar();
+      recado(e?.code === 'quota_exceeded' ? 'Não salvou: o espaço do app está cheio.' : 'Não consegui salvar a última mudança. Tente de novo.');
+      if (['revoked', 'not_granted', 'capability_disabled'].includes(e?.code)) { gravando = false; semDados('Este app perdeu o acesso aos dados salvos. Abra a página de novo.'); return; }
+    }
+    anotarPendentes(); situacao();
+  }
+  gravando = false;
+}
+function receber(registros) { salvas = new Map(registros.filter(([id]) => /^\d{4}-\d\d-\d\d$/.test(id))); pronto = true; desenhar(); }
+
+function guardaSimples(ler, escrever) {
+  const mexer = f => { const tudo = ler(); f(tudo); escrever(tudo); };
+  receber(Object.entries(ler()));
+  return { existe: async id => id in ler(), por: async (id, r) => mexer(t => { t[id] = r; }), mudar: async (id, r) => mexer(t => { t[id] = juntar(t[id] ?? {}, r); }) };
+}
+function guardaLocal() {
+  const CHAVE = 'planejador-de-cardapio-v1', ler = () => JSON.parse(localStorage.getItem(CHAVE) || '{}');
+  guarda = guardaSimples(ler, t => localStorage.setItem(CHAVE, JSON.stringify(t)));
+  addEventListener('storage', e => { if (e.key === CHAVE) receber(Object.entries(ler())); });
+  lugar = 'Seu cardápio fica salvo só neste navegador.';
+}
+function guardaTeste() {
+  let memoria = {};
+  guarda = guardaSimples(() => structuredClone(memoria), t => { memoria = t; });
+  avisar('Modo de teste: nada do que você montar aqui será salvo.');
+}
+function semDados(frase) {
+  guarda = null;
+  if (!pronto) $('resumo').textContent = 'Cardápio indisponível';
+  avisar(frase, !pronto);
+}
+async function abrirDados() {
+  // Aberto como página própria (arquivo no computador ou outro site), fora do Claude.
+  if (!window.claude?.use && self === top) {
+    try { guardaLocal(); situacao(); } catch { semDados('Este navegador não deixou abrir o cardápio salvo. Confira se o armazenamento de sites está liberado.'); }
+    return;
+  }
+  const FALHOU = 'Não consegui abrir seu cardápio salvo. Nada foi apagado. Entre na sua conta do Claude e abra o app de novo.';
+  const demora = setTimeout(() => avisar('Está demorando para abrir seu cardápio. Confira sua internet; ele aparece assim que a conexão voltar.'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const eu = await user?.id();
+    if (!db || !eu) { clearTimeout(demora); return semDados(FALHOU); }
+    const colecao = db.collection('data/users/' + eu);
+    guarda = {
+      existe: async id => (await colecao.doc(id).get()).exists,
+      por: (id, r) => colecao.doc(id).set(r), mudar: (id, r) => colecao.doc(id).update(r),
+    };
+    lugar = 'Seu cardápio fica salvo na sua conta e só você vê.';
+    // Mudanças que não deram tempo de salvar na última visita.
+    caderno = 'cardapio-pendente-' + eu;
+    try { const p = JSON.parse(localStorage.getItem(caderno) || '{}'); for (const [id, parte] of Object.entries(p)) esperando[id] = juntar(parte, esperando[id]); } catch {}
+    situacao(); gravar();
+    colecao.onSnapshot(s => {
+      const confirmado = !s.metadata.fromCache;
+      if (confirmado) { clearTimeout(demora); avisar(''); }
+      // Uma cópia vazia ainda não confirmada não quer dizer que não há cardápio.
+      if (confirmado || s.docs.length) receber(s.docs.map(d => [d.id, d.data()]));
+    }, () => { clearTimeout(demora); semDados(FALHOU); });
+  } catch { clearTimeout(demora); semDados(FALHOU); }
+}
+
+/* ---------- semana e telas ---------- */
+function irPara(n) { semana = n; desenhar(); }
+$('antes').addEventListener('click', () => irPara(semana - 7));
+$('depois').addEventListener('click', () => irPara(semana + 7));
+$('ir-hoje').addEventListener('click', () => irPara(semanaDe(hoje)));
+function mostrarTela(lista) {
+  naLista = lista; $('recado').hidden = true;
+  $('tela').classList.toggle('na-lista', lista);
+  for (const b of $('abas').children) b.setAttribute('aria-pressed', (b.dataset.tela === 'compras') === lista);
+}
+$('abas').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  mostrarTela(b.dataset.tela === 'compras');
+  // Leva ao começo da tela escolhida, abaixo da faixa.
+  const alvo = $('tela').getBoundingClientRect().top + scrollY;
+  scrollTo(0, scrollY > alvo ? alvo : naLista ? alvo : 0);
+});
+$('pratos').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || !pronto) return;
+  mostrarTela(false);
+  const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  $('dia-' + b.dataset.dia).scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'start' });
+});
+$('repetir').addEventListener('click', () => {
+  const n = semana, em = Date.now(), copia = Object.fromEntries(Object.entries(ver(n - 7).refeicoes).map(([k, r]) => [k, { ...r, em }]));
+  if (mudar(n, { refeicoes: copia })) recado(`${plural(Object.keys(copia).length, 'refeição copiada', 'refeições copiadas')}`, 'Desfazer', () => mudar(n, { refeicoes: Object.fromEntries(Object.keys(copia).map(k => [k, null])) }));
+});
+$('dias').addEventListener('click', ev => { const b = ev.target.closest('.prato'); if (b) abrirPrato(b.dataset.slot); });
+
+/* ---------- lista de compras ---------- */
+$('lista').addEventListener('change', ev => {
+  const k = ev.target.dataset.k, i = montarLista(ver(semana)).find(x => x.k === k); if (!i) return;
+  if (!mudar(semana, { comprados: { [k]: ev.target.checked ? marcaDe(i.partes) : null } })) ev.target.checked = !ev.target.checked;
+});
+$('lista').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-tirar]'); if (!b) return;
+  const n = semana, s = ver(n), i = montarLista(s).find(x => x.k === b.dataset.tirar); if (!i) return;
+  if (mudar(n, { extras: Object.fromEntries(i.extras.map(id => [id, null])) }))
+    recado(`${i.nome} saiu da lista`, 'Desfazer', () => mudar(n, { extras: Object.fromEntries(i.extras.map(id => [id, s.extras[id]])) }));
+});
+$('f-extra').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const itens = lerItens($('extra').value);
+  if (!itens.length) return falha('e-extra', 'Escreva o que falta na lista.');
+  if (itens.includes(null)) return falha('e-extra', 'Não entendi esse item. Tente algo como 1 pacote de café.');
+  const agora = Date.now().toString(36);
+  if (mudar(semana, { extras: Object.fromEntries(itens.map((i, j) => [`x${agora}${j.toString(36).padStart(2, '0')}`, i])) })) $('extra').value = '';
+});
+$('extra').addEventListener('input', () => falha('e-extra'));
+$('so-falta').addEventListener('click', () => { soFalta = !soFalta; desenhar(); });
+$('copiar').addEventListener('click', async () => {
+  const t = `Lista de compras, ${$('datas').textContent}\n\n${listaEmTexto(montarLista(ver(semana)))}`;
+  try { await navigator.clipboard.writeText(t); recado('Lista copiada. É só colar na conversa.'); }
+  catch { recado('O navegador não deixou copiar a lista.'); }
+});
+
+/* ---------- escolher e ajustar prato ---------- */
+// rascunho: { n (semana), slot, passo, pessoas, nome, itens: [{ n, q, u, por }], editando, sujo }; por = quantia por pessoa.
+const comBase = (itens, pessoas) => itens.map(i => ({ ...i, por: i.q ? i.q / pessoas : null }));
+const semBase = itens => itens.map(({ n, q, u }) => ({ n, q, u }));
+function abrirPrato(slot) {
+  const r = ver(semana).refeicoes[slot];
+  rascunho = r ? { n: semana, slot, passo: 'ajustar', pessoas: r.pessoas, nome: r.nome, itens: comBase(r.itens, r.pessoas), editando: -1, sujo: false }
+    : { n: semana, slot, passo: 'escolher', pessoas: genteDeSempre(), nome: '', itens: [], editando: -1, sujo: false };
+  $('busca').value = ''; $('recado').hidden = true; mostrarRascunho();
+}
+function mostrarRascunho() {
+  const r = rascunho;
+  $('t-prato').textContent = `${onde(r.slot)}, ${data(r.n + Number(r.slot[1]), { day: 'numeric' })}`;
+  $('nome').value = r.nome; $('novo-item').value = r.escrito ?? '';
+  falha('e-item'); falha('e-prato');
+  irPasso(r.passo);
+  if (!$('d-prato').open) $('d-prato').showModal();
+}
+function irPasso(passo) {
+  rascunho.passo = passo;
+  $('escolher').hidden = passo !== 'escolher'; $('ajustar').hidden = passo !== 'ajustar';
+  $('tirar').disabled = !ver(rascunho.n).refeicoes[rascunho.slot];
+  $('tirar').hidden = $('tirar').disabled;
+  desenharGente(); passo === 'escolher' ? desenharOpcoes() : desenharItens();
+  (passo === 'escolher' ? $('opcoes') : $('ajustar').firstElementChild).scrollTop = 0;
+}
+function desenharGente() {
+  $('pessoas').textContent = plural(rascunho.pessoas, 'pessoa', 'pessoas');
+  $('menos-gente').disabled = rascunho.pessoas <= 1; $('mais-gente').disabled = rascunho.pessoas >= GENTE_MAXIMA;
+}
+function mudarGente(d) {
+  const r = rascunho; r.pessoas = Math.min(GENTE_MAXIMA, Math.max(1, r.pessoas + d));
+  r.itens = r.itens.map(i => i.por ? { ...i, q: ajustarQuantia(i.por, r.pessoas, i.u) } : i);
+  desenharGente(); if (r.passo === 'ajustar') { r.sujo = true; desenharItens(); }
+}
+$('menos-gente').addEventListener('click', () => mudarGente(-1));
+$('mais-gente').addEventListener('click', () => mudarGente(1));
+
+function desenharOpcoes() {
+  const nome = $('busca').value.trim().replace(/\s+/g, ' '), q = semAcento(nome);
+  const meus = meusPratos(), nomes = new Set(meus.map(p => semAcento(p.nome))), ideias = IDEIAS.filter(p => !nomes.has(semAcento(p.nome)));
+  const bate = p => !q || semAcento([p.nome, ...p.itens.map(i => i.n)].join(' ')).includes(q);
+  // Quem tem a busca no nome aparece antes de quem só tem no ingrediente.
+  const filtrar = lista => { const l = lista.filter(bate), noNome = p => semAcento(p.nome).includes(q); return [...l.filter(noNome), ...l.filter(p => !noNome(p))]; };
+  const linha = p => {
+    const b = botao('', no('b', '', p.nome), no('small', '', p.itens.map(i => i.n.toLowerCase()).join(', ') || 'Sem ingredientes'));
+    b.addEventListener('click', () => escolherPrato(p));
+    return no('li', '', b);
+  };
+  const bloco = (titulo, lista) => lista.length ? [no('h3', '', titulo), no('ul', '', ...lista.map(linha))] : [];
+  const partes = [...bloco('Seus pratos', filtrar(meus)), ...bloco('Ideias', filtrar(ideias))];
+  if (![...meus, ...ideias].some(p => semAcento(p.nome) === q)) {
+    const criar = botao('botao', icone('mais'), nome ? `Criar “${nome}”` : 'Criar um prato');
+    criar.addEventListener('click', () => {
+      Object.assign(rascunho, { nome, itens: [], sujo: !!nome });
+      $('nome').value = nome; irPasso('ajustar'); $(nome ? 'novo-item' : 'nome').focus();
+    });
+    partes.unshift(criar);
+  }
+  $('opcoes').replaceChildren(...partes);
+}
+$('busca').addEventListener('input', () => { desenharOpcoes(); $('opcoes').scrollTop = 0; });
+$('busca').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('opcoes').querySelector('button')?.focus(); } });
+function escolherPrato(p) {
+  const { n, slot, pessoas } = rascunho, antes = ver(n).refeicoes[slot];
+  const refeicao = { nome: p.nome, pessoas, em: Date.now(), itens: escalar(semBase(p.itens), p.pessoas, pessoas) };
+  if (!mudar(n, { refeicoes: { [slot]: refeicao } })) return;
+  fechar();
+  if (antes) recado(`${p.nome} no lugar de ${antes.nome}`, 'Desfazer', () => mudar(n, { refeicoes: { [slot]: antes } }));
+  else recado(`${onde(slot)}: ${p.nome}`, 'Ajustar', () => { irPara(n); abrirPrato(slot); });
+}
+
+function desenharItens() {
+  const r = rascunho;
+  $('por-item').textContent = r.editando < 0 ? 'Incluir' : 'Trocar';
+  $('itens').replaceChildren(...r.itens.map((i, j) => {
+    const b = botao('item', no('span', '', i.n), no('span', '', i.q ? quantia(i.q, i.u) : ''));
+    b.setAttribute('aria-label', `${i.n}${i.q ? ', ' + quantia(i.q, i.u) : ''}. Editar`);
+    b.addEventListener('click', () => { r.editando = j; $('novo-item').value = r.escrito = escreverItem(i); falha('e-item'); desenharItens(); $('novo-item').focus(); });
+    const x = botao('redondo', icone('fechar')); x.setAttribute('aria-label', `Tirar ${i.n}`);
+    x.addEventListener('click', () => {
+      if (r.editando >= 0) { r.editando = -1; r.escrito = ''; $('novo-item').value = ''; }
+      r.itens.splice(j, 1); r.sujo = true; desenharItens();
+    });
+    return no('li', j === r.editando ? 'mexendo' : '', b, x);
+  }));
+}
+// Passa o que está escrito para a lista de ingredientes. Devolve false se não deu para entender.
+function incluirItem() {
+  const r = rascunho, lidos = lerItens($('novo-item').value);
+  if (lidos.includes(null)) { falha('e-item', 'Não entendi. Tente algo como 2 tomates ou 500 g de arroz.'); return false; }
+  if (lidos.length) {
+    const novos = comBase(lidos, r.pessoas);
+    r.editando < 0 ? r.itens.push(...novos) : r.itens.splice(r.editando, 1, ...novos);
+    r.sujo = true;
+  }
+  r.editando = -1; r.escrito = ''; $('novo-item').value = ''; falha('e-item'); desenharItens();
+  return true;
+}
+$('por-item').addEventListener('click', () => { incluirItem(); $('novo-item').focus(); });
+$('novo-item').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); incluirItem(); } });
+$('novo-item').addEventListener('input', () => { rascunho.escrito = $('novo-item').value; rascunho.sujo = true; falha('e-item'); });
+$('nome').addEventListener('input', () => { rascunho.nome = $('nome').value; rascunho.sujo = true; falha('e-prato'); });
+$('nome').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('novo-item').focus(); } });
+$('ajustar').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const r = rascunho, nome = $('nome').value.trim().replace(/\s+/g, ' ');
+  if (!nome) { falha('e-prato', 'Dê um nome ao prato.'); return $('nome').focus(); }
+  if (!incluirItem()) return $('novo-item').focus();
+  if (mudar(r.n, { refeicoes: { [r.slot]: { nome, pessoas: r.pessoas, em: Date.now(), itens: semBase(r.itens) } } })) fechar();
+  else falha('e-prato', 'Seus dados não estão disponíveis agora. Tente de novo em instantes.');
+});
+$('trocar').addEventListener('click', () => { $('busca').value = ''; irPasso('escolher'); });
+$('tirar').addEventListener('click', () => {
+  const { n, slot } = rascunho, antes = ver(n).refeicoes[slot];
+  if (antes && mudar(n, { refeicoes: { [slot]: null } })) { fechar(); recado(`${antes.nome} saiu do cardápio`, 'Desfazer', () => mudar(n, { refeicoes: { [slot]: antes } })); }
+});
+function fechar() { rascunho.sujo = false; $('d-prato').close(); }
+$('fechar').addEventListener('click', () => $('d-prato').close());
+$('d-prato').addEventListener('click', ev => { // toque fora da janela
+  const r = $('d-prato').getBoundingClientRect();
+  if (ev.target === $('d-prato') && (ev.clientY < r.top || ev.clientY > r.bottom || ev.clientX < r.left || ev.clientX > r.right)) $('d-prato').close();
+});
+$('d-prato').addEventListener('close', () => {
+  const r = rascunho; if (!r?.sujo) return;
+  recado('Você fechou sem salvar o prato', 'Continuar', () => { rascunho = r; mostrarRascunho(); });
+});
+$('recado-acao').addEventListener('click', () => { const f = aoAgir; aoAgir = null; $('recado').hidden = true; f?.(); });
+$('testar').addEventListener('click', guardaTeste);
+
+// Vira o dia com o app aberto.
+function virouDia() {
+  const agora = diaLocal(new Date()); if (agora === hoje) return;
+  if (semana === semanaDe(hoje)) semana = semanaDe(agora);
+  hoje = agora; desenhar();
+}
+setInterval(virouDia, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) virouDia(); });
+
+/* ---------- início: uma versão nova do app recarrega a página; o que estava aberto volta ---------- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ semana, naLista, soFalta, extra: $('extra').value, rascunho: $('d-prato').open ? rascunho : null, busca: $('busca').value }));
+function iniciar(antes) {
+  if (Number.isInteger(antes?.semana)) { semana = antes.semana; soFalta = !!antes.soFalta; $('extra').value = antes.extra ?? ''; mostrarTela(!!antes.naLista); }
+  desenhar(); abrirDados();
+  if (!antes?.rascunho) return;
+  const voltar = () => {
+    if (!pronto) return setTimeout(voltar, 100);
+    rascunho = antes.rascunho; $('busca').value = antes.busca ?? ''; mostrarRascunho();
+  };
+  voltar();
+}
+hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data);
+}
+</script>
+</body>
+</html>
