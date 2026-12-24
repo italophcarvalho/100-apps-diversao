@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Diário do humor</title>
+<meta name="claude:search" content="Diário do humor em português. A pessoa escolhe um humor de 1 a 5 com emojis, escreve uma linha sobre o dia e vê o mês em um calendário colorido, um gráfico do humor dia a dia e a lista do que escreveu. A faixa do topo muda para a cor do humor escolhido, do azul ao laranja. Feito para celular. Também: mood tracker, registro de emoções, year in pixels.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --fundo:light-dark(#fff,#16131f);--tinta:light-dark(#211a35,#f3f0fa);--apoio:light-dark(#645d78,#b0a8c6);
+  --leve:light-dark(#f1eff5,#262133);--linha:light-dark(#e2deea,#37304a);--erro:light-dark(#b3261e,#ffa59d);
+  --h1:#4350a8;--h2:#7ea6ea;--h3:#d8d4ce;--h4:#ffb820;--h5:#f9703e;--solta:cubic-bezier(.23,1,.32,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:500 16px/1.5 "Rethink Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,p,ul{margin:0;padding:0}
+ul{list-style:none}
+button,textarea{font:inherit;color:inherit}
+button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.miolo{width:min(100%,1080px);margin:auto;padding-inline:16px}
+
+/* Faixa do dia: escura até o humor ser escolhido, depois da cor dele */
+#faixa{--c:#2b2147;--t:#fff;background:light-dark(var(--c),color-mix(in oklab,var(--c) 42%,#16131f));color:light-dark(var(--t),#fff);transition:background-color .5s var(--solta)}
+#faixa[data-h="1"]{--c:var(--h1)}
+#faixa[data-h="2"]{--c:var(--h2);--t:#16102b}
+#faixa[data-h="3"]{--c:var(--h3);--t:#16102b}
+#faixa[data-h="4"]{--c:var(--h4);--t:#16102b}
+#faixa[data-h="5"]{--c:var(--h5);--t:#16102b}
+#faixa .miolo{padding-block:14px 24px}
+#barra{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+h1{font-size:16px;font-weight:700}
+.pilula{min-height:44px;padding-inline:16px;border-radius:22px;background:color-mix(in srgb,currentColor 13%,transparent);font-weight:700;font-size:15px}
+#pergunta{margin-top:14px;font-size:clamp(32px,8.6vw,48px);font-weight:800;line-height:1.05;letter-spacing:-.03em}
+#data{margin-top:6px}
+#registro{display:grid;gap:14px;margin-top:20px}
+#humores{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#humores button{display:grid;justify-items:center;gap:2px;padding:12px 0 10px;border-radius:18px;background:color-mix(in srgb,currentColor 11%,transparent);font-size:13px;line-height:1.25;transition:transform .15s var(--solta),background-color .2s}
+#humores span{font-size:clamp(30px,9vw,42px);line-height:1.2}
+#humores b{font-size:17px;font-weight:800}
+#humores button:active{transform:scale(.95)}
+#humores [aria-pressed=true]{background:#fff;color:#16102b}
+#humores [aria-pressed=true]:focus-visible{outline-color:light-dark(var(--t),#fff)}
+#campo label{display:block;margin-bottom:6px;font-weight:700}
+#linha{display:block;width:100%;height:76px;padding:12px 14px;border:0;border-radius:18px;background:#fff;color:#16102b;resize:none;line-height:1.5}
+#linha::placeholder{color:#645d78;opacity:1}
+#rodape{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:4px;font-size:15px}
+#apagar{min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+
+#problema{display:grid;gap:12px;margin-top:20px;padding:16px;border-radius:18px;background:var(--leve)}
+#problema button{justify-self:start;min-height:44px;padding-inline:16px;border-radius:14px;background:var(--fundo);font-weight:700}
+
+main{display:grid;gap:44px;padding-block:24px 96px}
+h2{font-size:24px;font-weight:800;line-height:1.15;letter-spacing:-.02em}
+.sub{margin-top:4px;color:var(--apoio)}
+
+/* Calendário */
+#nav{display:flex;align-items:center;gap:4px}
+#nav h2{flex:1}
+#nav button{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--leve)}
+#nav button:disabled{opacity:.35;cursor:default}
+#nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#semana,#grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#semana{margin-top:14px;text-align:center;font-size:13px;color:var(--apoio)}
+#grade{margin-top:4px}
+#grade button{position:relative;aspect-ratio:1/1.08;border-radius:12px;background:var(--leve);font-weight:700;font-size:14px;line-height:1;transition:background-color .3s}
+#grade button span{position:absolute;top:7px;left:8px}
+#grade button i{position:absolute;inset:auto 0 13%;font-style:normal;font-size:clamp(18px,5.6vw,27px);text-align:center;line-height:1}
+#grade [data-h]{color:#16102b}
+#grade [data-h="1"]{background:var(--h1);color:#fff}
+#grade [data-h="2"]{background:var(--h2)}
+#grade [data-h="3"]{background:var(--h3)}
+#grade [data-h="4"]{background:var(--h4)}
+#grade [data-h="5"]{background:var(--h5)}
+#grade button:disabled{background:none;color:var(--apoio);font-weight:500;cursor:default}
+#grade [aria-current=date] span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+#grade [aria-pressed=true]{box-shadow:0 0 0 2px var(--fundo),0 0 0 5px var(--tinta);z-index:1}
+#grade button:focus-visible{outline-color:var(--tinta);outline-offset:6px}
+
+/* Gráfico e contagem */
+#quadro{position:relative;margin-top:16px}
+#grafico{display:block;width:100%;height:236px;touch-action:pan-y}
+#grafico text{fill:var(--apoio);font:500 13px "Rethink Sans",system-ui,sans-serif}
+#grafico .e{font-size:18px}
+#dica{position:absolute;top:0;left:0;max-width:220px;padding:8px 12px;border-radius:12px;background:var(--tinta);color:var(--fundo);font-size:14px;line-height:1.35;pointer-events:none;overflow-wrap:anywhere}
+#dica b{display:block}
+#contagem{display:grid;gap:8px;margin-top:20px}
+#contagem li{display:grid;grid-template-columns:28px 68px minmax(0,1fr) 62px;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+#contagem i{display:block;height:16px;border-radius:0 4px 4px 0;min-width:2px}
+#contagem small{font-size:15px;text-align:right;color:var(--apoio)}
+
+/* O que a pessoa escreveu */
+#lista{margin-top:10px}
+#lista button{display:grid;grid-template-columns:56px 32px minmax(0,1fr);align-items:start;gap:8px;width:100%;min-height:52px;padding-block:13px;text-align:left;border-top:1px solid var(--linha)}
+#lista time{color:var(--apoio);font-variant-numeric:tabular-nums}
+#lista span{font-size:22px;line-height:1.1}
+#lista p{overflow-wrap:anywhere}
+#lista .sem{color:var(--apoio)}
+#onde{color:var(--apoio);font-size:14px}
+
+#recado{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:3;width:fit-content;max-width:min(440px,100% - 32px);margin-inline:auto;display:flex;align-items:center;gap:8px;padding:6px 18px;border-radius:16px;background:var(--tinta);color:var(--fundo);box-shadow:0 8px 24px #0004}
+#recado span{padding-block:9px}
+#recado button{min-height:44px;margin-right:-10px;padding-inline:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+
+@media(min-width:760px){
+  .miolo{padding-inline:28px}
+  #faixa .miolo{padding-bottom:32px}
+  #registro{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:end}
+  #humores{gap:8px}
+  main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 56px;padding-top:36px}
+  #escritos,#onde{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(forced-colors:active){#humores button,#grade button,#linha,.pilula{border:1px solid}#humores [aria-pressed=true],#grade [aria-pressed=true]{outline:3px solid Highlight}#contagem i{background:CanvasText!important}}
+</style>
+</head>
+<body>
+<header id="faixa">
+  <div class="miolo">
+    <div id="barra"><h1>Diário do humor</h1><button type="button" class="pilula" id="voltar" hidden>Voltar para hoje</button></div>
+    <p id="pergunta">Abrindo…</p>
+    <p id="data">Buscando seus dias salvos.</p>
+    <div id="registro" hidden>
+      <div id="humores" role="group" aria-labelledby="pergunta"></div>
+      <div id="campo">
+        <label for="linha">Uma linha sobre o dia</label>
+        <textarea id="linha" maxlength="140" enterkeyhint="done" autocomplete="off" placeholder="O que marcou o dia?" aria-describedby="estado"></textarea>
+        <div id="rodape"><span id="estado" role="status"></span><button type="button" id="apagar" hidden>Apagar este dia</button></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="miolo">
+  <div id="problema" role="status" hidden><p id="problema-texto"></p><button type="button" id="testar" hidden>Usar sem salvar</button></div>
+</div>
+
+<main class="miolo" id="mes" hidden>
+  <section aria-labelledby="t-mes">
+    <div id="nav">
+      <h2 id="t-mes" aria-live="polite"></h2>
+      <button type="button" id="antes" aria-label="Mês anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.500 5-7 7 7 7"/></svg></button>
+      <button type="button" id="depois" aria-label="Próximo mês"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 7 7-7 7"/></svg></button>
+    </div>
+    <div id="semana" aria-hidden="true"></div>
+    <div id="grade"></div>
+  </section>
+
+  <section aria-labelledby="t-grafico">
+    <h2 id="t-grafico"></h2>
+    <p class="sub" id="resumo"></p>
+    <div id="com-dados">
+      <div id="quadro"><svg id="grafico" role="img" aria-labelledby="t-grafico resumo"></svg><div id="dica" hidden></div></div>
+      <ul id="contagem"></ul>
+    </div>
+  </section>
+
+  <section id="escritos" aria-labelledby="t-lista">
+    <h2 id="t-lista">Dia por dia</h2>
+    <p class="sub">Toque em um dia para rever ou mudar.</p>
+    <ul id="lista"></ul>
+  </section>
+  <p id="onde" role="status"></p>
+</main>
+
+<div id="recado" hidden><span id="recado-texto" role="status"></span><button type="button" id="desfazer">Desfazer</button></div>
+
+<script>
+{
+/* regras: funções puras, testadas em tests/regras.test.mjs */
+const dois = n => String(n).padStart(2, '0');
+// O dia no relógio da pessoa.
+const chave = d => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+const data = k => { const [a, m, d] = k.split('-').map(Number); return new Date(a, m - 1, d || 1); };
+const outroMes = (mes, n) => { const d = data(mes); return chave(new Date(d.getFullYear(), d.getMonth() + n, 1)).slice(0, 7); };
+const limpar = s => s.replace(/\s+/g, ' ').trim().slice(0, 140);
+const valido = r => !!r && Number.isInteger(r.humor) && r.humor >= 1 && r.humor <= 5;
+// Um mês salvo vira [["2026-12-24", {humor, linha}], ...], sem dias apagados nem estragados.
+function lerMes(mes, r) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return [];
+  return Object.entries(r?.dias ?? {})
+    .filter(([d, v]) => /^\d\d$/.test(d) && chave(data(`${mes}-${d}`)) === `${mes}-${d}` && valido(v))
+    .map(([d, v]) => [`${mes}-${d}`, { humor: v.humor, linha: typeof v.linha === 'string' ? limpar(v.linha) : '' }]);
+}
+// Espaços vazios antes do dia 1 (semana começa no domingo) e total de dias.
+function calendario(mes) { const d = data(mes); return { vazios: d.getDay(), total: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() }; }
+function resumir(humores) {
+  const contagem = [0, 0, 0, 0, 0];
+  for (const h of humores) contagem[h - 1]++;
+  const n = humores.length, maior = Math.max(...contagem);
+  return { n, contagem, media: n ? humores.reduce((s, h) => s + h, 0) / n : null, comuns: n ? [1, 2, 3, 4, 5].filter(h => contagem[h - 1] === maior) : [] };
+}
+/* fim das regras */
+
+const HUMORES = [['😢', 'Péssimo'], ['🙁', 'Ruim'], ['😐', 'Normal'], ['🙂', 'Bom'], ['😄', 'Ótimo']];
+const $ = id => document.getElementById(id);
+const hojeChave = () => chave(new Date());
+const nomeMes = mes => { const s = data(mes).toLocaleDateString('pt-BR', { month: 'long' }); return s[0].toUpperCase() + s.slice(1); };
+const porExtenso = k => data(k).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+function no(tag, classe, ...filhos) { const e = document.createElement(tag); if (classe) e.className = classe; e.append(...filhos); return e; }
+function botao(...filhos) { const b = no('button', '', ...filhos); b.type = 'button'; return b; }
+const escrever = (id, frase) => { if ($(id).textContent !== frase) $(id).textContent = frase; };
+
+let hoje = hojeChave(), dia = hoje, mes = hoje.slice(0, 7), guarda = null, pronto = false;
+const dias = new Map(), mudancas = new Map(); // mudancas: o que ainda está sendo salvo
+const registro = k => mudancas.has(k) ? mudancas.get(k).novo : dias.get(k) ?? null;
+
+/* ---------- rascunhos: texto digitado que ainda não foi salvo ---------- */
+const RASCUNHOS = 'diario-do-humor-rascunhos';
+let rascunhos = {};
+try { const r = JSON.parse(localStorage.getItem(RASCUNHOS)); if (r && typeof r === 'object') for (const [k, v] of Object.entries(r)) if (/^\d{4}-\d\d-\d\d$/.test(k) && typeof v === 'string') rascunhos[k] = v; } catch {}
+function rascunhar(k, texto) {
+  if (texto === null) delete rascunhos[k]; else rascunhos[k] = texto;
+  try { localStorage.setItem(RASCUNHOS, JSON.stringify(rascunhos)); } catch {}
+}
+
+/* ---------- tela ---------- */
+$('humores').append(...HUMORES.map(([e, nome], i) => {
+  const b = botao(no('span', '', e), no('b', '', String(i + 1)), nome);
+  b.dataset.humor = i + 1; b.setAttribute('aria-label', `${i + 1}, ${nome}`);
+  return b;
+}));
+$('semana').append(...['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(s => no('span', '', s)));
+
+let gradeDe = '', listaAntes = '';
+function desenhar() {
+  if (!pronto) return;
+  const r = registro(dia), eHoje = dia === hoje;
+  $('registro').hidden = $('mes').hidden = false;
+  if (r) $('faixa').dataset.h = r.humor; else delete $('faixa').dataset.h;
+  escrever('pergunta', eHoje ? 'Como foi hoje?' : 'Como foi esse dia?');
+  const ext = porExtenso(dia); escrever('data', ext[0].toUpperCase() + ext.slice(1));
+  $('voltar').hidden = eHoje && mes === hoje.slice(0, 7);
+  $('apagar').hidden = !r;
+  for (const b of $('humores').children) b.setAttribute('aria-pressed', String(Number(b.dataset.humor) === r?.humor));
+  // Nunca mexe no texto enquanto a pessoa digita.
+  const texto = rascunhos[dia] ?? r?.linha ?? '';
+  if ($('linha').value !== texto && (document.activeElement !== $('linha') || $('linha').dataset.dia !== dia)) $('linha').value = texto;
+  $('linha').dataset.dia = dia;
+  situacao();
+  desenharMes();
+}
+function desenharMes() {
+  const { vazios, total } = calendario(mes);
+  const ano = mes.slice(0, 4);
+  escrever('t-mes', nomeMes(mes) + (ano === hoje.slice(0, 4) ? '' : ' de ' + ano));
+  $('depois').disabled = mes >= hoje.slice(0, 7);
+  if (gradeDe !== mes) {
+    gradeDe = mes; $('dica').hidden = true;
+    $('grade').replaceChildren(...Array.from({ length: total }, (_, i) => {
+      const b = botao(no('span', '', String(i + 1)), no('i')); b.dataset.dia = `${mes}-${dois(i + 1)}`;
+      if (!i) b.style.gridColumnStart = vazios + 1;
+      return b;
+    }));
+  }
+  const doMes = [];
+  for (const b of $('grade').children) {
+    const k = b.dataset.dia, r = registro(k);
+    if (r) { doMes.push([k, r]); b.dataset.h = r.humor; } else delete b.dataset.h;
+    b.lastChild.textContent = r ? HUMORES[r.humor - 1][0] : '';
+    b.disabled = k > hoje;
+    b.setAttribute('aria-pressed', String(k === dia));
+    k === hoje ? b.setAttribute('aria-current', 'date') : b.removeAttribute('aria-current');
+    b.setAttribute('aria-label', `${porExtenso(k)}${r ? ', ' + HUMORES[r.humor - 1][1] : k > hoje ? '' : ', sem registro'}`);
+  }
+  const s = resumir(doMes.map(([, r]) => r.humor));
+  $('com-dados').hidden = $('escritos').hidden = !s.n;
+  if (!s.n) {
+    escrever('t-grafico', 'O gráfico começa no primeiro registro');
+    escrever('resumo', mes === hoje.slice(0, 7) ? 'Escolha um humor lá em cima. Dias passados também valem: toque neles no calendário.' : 'Nenhum dia registrado neste mês. Toque em um dia do calendário para preencher.');
+  } else {
+    escrever('t-grafico', `Humor médio: ${s.media.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} de 5`);
+    const comum = s.comuns.length === 1 && s.n > 1 ? ` O mais comum foi ${HUMORES[s.comuns[0] - 1][1].toLowerCase()}.` : '';
+    escrever('resumo', (s.n === 1 ? '1 dia registrado.' : `${s.n} dias registrados.`) + comum);
+    const maior = Math.max(...s.contagem);
+    $('contagem').replaceChildren(...[5, 4, 3, 2, 1].map(h => {
+      const q = s.contagem[h - 1], barra = no('i');
+      barra.style.cssText = `width:${q / maior * 100}%;background:var(--h${h})`;
+      return no('li', '', no('span', '', HUMORES[h - 1][0]), HUMORES[h - 1][1], barra, no('small', '', q === 1 ? '1 dia' : q + ' dias'));
+    }));
+    const assinatura = JSON.stringify(doMes);
+    if (assinatura !== listaAntes) {
+      listaAntes = assinatura;
+      $('lista').replaceChildren(...doMes.toReversed().map(([k, r]) => {
+        const d = data(k), b = botao(no('time', '', `${d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')} ${d.getDate()}`), no('span', '', HUMORES[r.humor - 1][0]), no('p', r.linha ? '' : 'sem', r.linha || 'Sem anotação'));
+        b.dataset.dia = k; b.children[1].setAttribute('role', 'img'); b.children[1].setAttribute('aria-label', HUMORES[r.humor - 1][1]);
+        return no('li', '', b);
+      }));
+    }
+  }
+  tracar(doMes, total);
+}
+
+let pontos = [];
+function tracar(doMes, total) {
+  const L = $('grafico').clientWidth, A = 236; if (!L || !doMes.length) return;
+  const esq = 52, dir = L - 12, x = d => esq + (d - 1) / (total - 1) * (dir - esq), y = h => 20 + (5 - h) * 45;
+  pontos = doMes.map(([k, r]) => ({ k, r, x: x(Number(k.slice(8))), y: y(r.humor), d: Number(k.slice(8)) }));
+  let s = '';
+  for (let h = 1; h <= 5; h++) s += `<path d="M${esq - 8} ${y(h)}H${L}" stroke="var(--linha)"/><text x="0" y="${y(h) + 5}">${h}</text><text class="e" x="14" y="${y(h) + 6}">${HUMORES[h - 1][0]}</text>`;
+  for (const d of [1, 5, 10, 15, 20, 25, total]) s += `<text x="${x(d)}" y="${A - 4}" text-anchor="${d === total ? 'end' : 'middle'}">${d}</text>`;
+  // Dias seguidos: linha cheia. Com dias em branco no meio: pontilhada.
+  pontos.forEach((p, i) => { const a = pontos[i - 1]; if (a) s += `<path d="M${a.x} ${a.y}L${p.x} ${p.y}" stroke="${p.d - a.d === 1 ? 'var(--tinta)' : 'var(--apoio)'}" stroke-width="2" stroke-linecap="round" ${p.d - a.d === 1 ? '' : 'stroke-dasharray="1 6"'}/>`; });
+  for (const p of pontos) s += `<circle cx="${p.x}" cy="${p.y}" r="${L < 480 ? 5.5 : 7}" fill="var(--h${p.r.humor})" stroke="var(--tinta)" stroke-width="1.5"/>`;
+  $('grafico').setAttribute('viewBox', `0 0 ${L} ${A}`);
+  $('grafico').innerHTML = s; // só números e emojis deste arquivo
+}
+const medida = new ResizeObserver(() => { if (pronto) { $('dica').hidden = true; desenharMes(); } });
+medida.observe($('quadro'));
+function mostrarDica(e) {
+  if (!pontos.length) return;
+  const q = $('quadro').getBoundingClientRect(), px = e.clientX - q.left;
+  const p = pontos.reduce((a, b) => Math.abs(b.x - px) < Math.abs(a.x - px) ? b : a), t = $('dica');
+  t.replaceChildren(no('b', '', `Dia ${p.d}: ${HUMORES[p.r.humor - 1][1]}`), p.r.linha);
+  t.hidden = false;
+  const l = Math.max(0, Math.min(q.width - t.offsetWidth, p.x - t.offsetWidth / 2)), acima = p.y - t.offsetHeight - 14;
+  t.style.transform = `translate(${l}px,${acima >= -30 ? acima : p.y + 14}px)`;
+}
+$('grafico').addEventListener('pointermove', mostrarDica);
+$('grafico').addEventListener('pointerdown', mostrarDica);
+$('grafico').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') $('dica').hidden = true; });
+document.addEventListener('pointerdown', e => { if (!$('quadro').contains(e.target)) $('dica').hidden = true; });
+
+let relogio, aoDesfazer = null;
+function recado(frase, desfazer) {
+  clearTimeout(relogio);
+  $('recado-texto').textContent = frase;
+  $('desfazer').hidden = !desfazer; aoDesfazer = desfazer || null;
+  $('recado').hidden = false;
+  relogio = setTimeout(() => { $('recado').hidden = true; }, desfazer ? 8000 : 6000);
+}
+function problema(frase, testar) { $('problema').hidden = !frase; $('problema-texto').textContent = frase || ''; $('testar').hidden = !testar; }
+
+/* ---------- onde os dados ficam: um registro por mês, com os dias dentro ---------- */
+let lugar = '', pendentes = 0, lento;
+function situacao() {
+  escrever('onde', lugar);
+  const r = registro(dia), t = rascunhos[dia], falta = t !== undefined && limpar(t) !== (r?.linha ?? '');
+  escrever('estado', !r ? (falta ? 'Escolha um humor para salvar.' : '') : pendentes ? 'Salvando…' : falta ? 'Ainda não salvo' : guarda?.teste ? 'Sem salvar' : 'Salvo');
+}
+function receber(meses) {
+  dias.clear();
+  for (const [id, r] of meses) for (const [k, v] of lerMes(id, r)) dias.set(k, v);
+  const primeira = !pronto;
+  pronto = true; desenhar();
+  if (primeira) queueMicrotask(() => { for (const k of Object.keys(rascunhos)) salvarTexto(k); });
+}
+// Uma gravação por vez em cada mês, com uma nova tentativa se a rede falhar.
+const filas = new Map();
+function salvar(id, gravar) {
+  pendentes++; situacao();
+  lento ??= setTimeout(() => problema('Ainda estou tentando salvar. Confira sua internet e deixe a página aberta.'), 10000);
+  const tarefa = (filas.get(id) ?? Promise.resolve()).then(async () => {
+    try { await gravar(); } catch (e) {
+      if (e?.code !== 'unavailable') throw e;
+      await new Promise(r => setTimeout(r, 600 + Math.random() * 600));
+      await gravar();
+    }
+  }).finally(() => { if (!--pendentes) { clearTimeout(lento); lento = undefined; if (guarda && !guarda.teste) problema(''); } });
+  filas.set(id, tarefa.catch(() => {}));
+  return tarefa;
+}
+function guardaSimples(ler, gravar) {
+  receber(Object.entries(ler()));
+  return { gravar: async (m, d, r) => { const t = ler(); t[m] ??= { dias: {} }; if (r) t[m].dias[d] = r; else delete t[m].dias[d]; gravar(t); } };
+}
+function guardaLocal() {
+  const CHAVE = 'diario-do-humor-v1', ler = () => JSON.parse(localStorage.getItem(CHAVE) || '{}');
+  lugar = 'Seus dias ficam salvos só neste navegador.';
+  guarda = guardaSimples(ler, t => localStorage.setItem(CHAVE, JSON.stringify(t)));
+  addEventListener('storage', e => { if (e.key === CHAVE) receber(Object.entries(ler())); });
+}
+function guardaTeste() {
+  let memoria = {};
+  guarda = { ...guardaSimples(() => structuredClone(memoria), t => { memoria = t; }), teste: true };
+  problema('Você está usando sem salvar: ao fechar a página, os registros somem.');
+  situacao();
+}
+function guardaConta(colecao) {
+  return {
+    // update junta os dias marcados em outro aparelho em vez de trocar o mês inteiro.
+    async gravar(m, d, r) {
+      const doc = colecao.doc(m);
+      try { await doc.update({ dias: { [d]: r } }); } catch (e) {
+        if (e?.code !== 'invalid_argument' || (await doc.get()).exists) throw e;
+        if (r) await doc.set({ dias: { [d]: r } }); // primeiro dia do mês
+      }
+    },
+  };
+}
+function semDados(frase) {
+  guarda = null;
+  if (!pronto) { escrever('pergunta', 'Sem acesso aos dados'); escrever('data', ''); }
+  problema(frase, !pronto);
+}
+async function abrirDados() {
+  // Aberto como página própria (arquivo no computador ou outro site), fora do Claude.
+  if (!window.claude?.use && self === top) {
+    try { guardaLocal(); situacao(); } catch { semDados('Este navegador não deixou abrir os dados salvos. Confira se o armazenamento de sites está liberado.'); }
+    return;
+  }
+  const FALHOU = 'Não consegui abrir seus dados salvos. Nada foi apagado. Entre na sua conta do Claude e abra a página de novo.';
+  const demora = setTimeout(() => problema('Está demorando para abrir seus dados. Confira sua internet; eles aparecem assim que a conexão voltar.'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const eu = await user?.id();
+    if (!db || !eu) { clearTimeout(demora); return semDados(FALHOU); }
+    const colecao = db.collection('data/users/' + eu);
+    guarda = guardaConta(colecao);
+    lugar = 'Seus dias ficam salvos na sua conta e só você vê.';
+    colecao.onSnapshot(s => {
+      const confirmado = !s.metadata.fromCache;
+      if (confirmado) { clearTimeout(demora); if (!pendentes) problema(''); }
+      // Uma cópia vazia e ainda não confirmada não quer dizer que não há nada salvo.
+      if (confirmado || s.docs.length) receber(s.docs.map(d => [d.id, d.data()]));
+    }, () => { clearTimeout(demora); semDados(FALHOU); });
+  } catch { clearTimeout(demora); semDados(FALHOU); }
+}
+const motivo = e => e?.code === 'quota_exceeded' ? 'o espaço da página está cheio.' : 'confira a internet e tente de novo.';
+const SEM_GUARDA = 'Seus dados não estão disponíveis agora. Tente de novo em instantes.';
+
+/* ---------- ações ---------- */
+async function mudar(k, novo) {
+  if (!guarda) { recado(SEM_GUARDA); return; }
+  const m = { novo };
+  mudancas.set(k, m); desenhar();
+  try {
+    await salvar(k.slice(0, 7), () => guarda.gravar(k.slice(0, 7), k.slice(8), novo));
+    novo ? dias.set(k, novo) : dias.delete(k);
+    if (novo && k in rascunhos && limpar(rascunhos[k]) === novo.linha && !(k === dia && document.activeElement === $('linha'))) rascunhar(k, null);
+  } catch (e) {
+    if (novo && !(k in rascunhos) && novo.linha !== (dias.get(k)?.linha ?? '')) rascunhar(k, novo.linha); // o texto não se perde
+    recado('Não salvou: ' + motivo(e));
+  }
+  if (mudancas.get(k) === m) mudancas.delete(k);
+  desenhar();
+}
+function salvarTexto(k) {
+  const r = registro(k), t = rascunhos[k];
+  if (t === undefined || !guarda) return;
+  if (r && limpar(t) !== r.linha) return mudar(k, { humor: r.humor, linha: limpar(t) });
+  if (r || !limpar(t)) rascunhar(k, null); // nada novo para guardar
+  situacao();
+}
+let pausa;
+$('linha').addEventListener('input', () => {
+  const k = dia; rascunhar(k, $('linha').value); situacao();
+  clearTimeout(pausa); pausa = setTimeout(() => { if (limpar(rascunhos[k] ?? '')) salvarTexto(k); }, 900);
+});
+$('linha').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('linha').blur(); } });
+$('linha').addEventListener('blur', () => { clearTimeout(pausa); salvarTexto($('linha').dataset.dia); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(pausa); salvarTexto(dia); } else virarDia(); });
+
+$('humores').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  clearTimeout(pausa);
+  const r = registro(dia), humor = Number(b.dataset.humor), linha = limpar(rascunhos[dia] ?? r?.linha ?? '');
+  if (r?.humor !== humor || r.linha !== linha) mudar(dia, { humor, linha });
+});
+function abrirDia(k) {
+  clearTimeout(pausa); salvarTexto(dia);
+  dia = k; mes = k.slice(0, 7); desenhar();
+}
+function subir() { $('faixa').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+$('grade').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { abrirDia(b.dataset.dia); subir(); } });
+$('lista').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { abrirDia(b.dataset.dia); subir(); } });
+$('voltar').addEventListener('click', () => abrirDia(hoje));
+$('antes').addEventListener('click', () => { mes = outroMes(mes, -1); desenhar(); });
+$('depois').addEventListener('click', () => { mes = outroMes(mes, 1); desenhar(); });
+$('apagar').addEventListener('click', () => {
+  const k = dia, r = registro(k); if (!r) return;
+  if (!guarda) return recado(SEM_GUARDA);
+  clearTimeout(pausa);
+  const antes = { humor: r.humor, linha: limpar(rascunhos[k] ?? r.linha) };
+  rascunhar(k, null); mudar(k, null);
+  recado('Dia apagado', () => mudar(k, antes));
+});
+$('desfazer').addEventListener('click', () => { const f = aoDesfazer; aoDesfazer = null; $('recado').hidden = true; f?.(); });
+$('testar').addEventListener('click', guardaTeste);
+
+// À meia-noite começa um novo dia, sem tirar a pessoa do que está escrevendo.
+function virarDia() {
+  const novo = hojeChave(); if (novo === hoje) return;
+  const estava = dia === hoje && document.activeElement !== $('linha');
+  hoje = novo;
+  if (estava) abrirDia(hoje); else desenhar();
+}
+setInterval(virarDia, 20000);
+
+/* ---------- início: uma versão nova recarrega a página; o que estava aberto volta ---------- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ dia: dia === hoje ? null : dia, mes, rascunhos }));
+function iniciar(antes) {
+  if (/^\d{4}-\d\d-\d\d$/.test(antes?.dia) && antes.dia <= hoje) dia = antes.dia;
+  if (/^\d{4}-\d\d$/.test(antes?.mes) && antes.mes <= hoje.slice(0, 7)) mes = antes.mes;
+  if (antes?.rascunhos) rascunhos = { ...rascunhos, ...antes.rascunhos };
+  abrirDados();
+}
+hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data);
+}
+</script>
+</body>
+</html>
