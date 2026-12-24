@@ -1,38 +1,34 @@
 # Feature Specification: Galeria dos 100 apps
 
 - **ID / Slug:** `FEAT-0001` (página inicial)
-- **Status:** `Approved` (visual e publicação aprovados pelo usuário em 2026-12-24)
+- **Status:** `Approved` (redesign profissional e publicação aprovados pelo usuário em 2026-12-24)
 - **Risco classificado:** `Baixo` (página estática, sem dados pessoais nem gravação)
 - **Data:** `2026-12-24`
 
 ## 1. Intenção
 
 - **Requisito principal:** `Users should be able to see which of the 100 apps are ready and open any of them.`
-- **Ator:** quem visita o portfólio, no celular ou no computador
+- **Ator:** quem avalia o portfólio, no celular ou no computador
 - **Fora do escopo:** busca, filtros, contato, página própria por app, imagem de compartilhamento
 
 ## 2. Critérios de aceitação
 
-1. Mostra 100 espaços numerados, com os apps prontos no lugar de cada número.
-2. Clicar na figurinha abre o app; "Ver código" abre a pasta dele no GitHub.
-3. A contagem e os espaços vazios se ajustam ao número de apps.
-4. Funciona por teclado e sem rolagem lateral a partir de 320 px.
+1. Mostra os apps prontos, do mais recente ao mais antigo, com uma tela real de cada um.
+2. Clicar no app abre o app; "Ver código" abre a pasta dele no GitHub.
+3. A contagem e a régua de 100 marcas se ajustam ao número de apps.
+4. Funciona por teclado, em tema claro e escuro, sem rolagem lateral a partir de 320 px.
 5. Sem JavaScript, os apps prontos continuam visíveis e abrem.
 
 ## 3. Como adicionar um app
 
-No `index.html` da raiz, copie o `<li class="app">` mais recente, cole em seguida e troque número, cores, desenho, textos e links. Mantenha a ordem numérica, sem pular números, para não abrir buracos na grade.
+1. Salve uma tela real do app, com dados fictícios, em 1200 x 800, como `capa.png` na pasta dele.
+2. No `index.html` da raiz, copie um `<li class="app">`, cole no topo da lista e troque número, textos, links, imagem e texto alternativo.
+
+O primeiro da lista ganha o destaque sozinho.
 
 ## 4. Design
 
 - **Responsável visual:** `frontend-design` (`.agents/skills/frontend-design/SKILL.md`), com `better-accessibility`.
-- **Conceito:** álbum de figurinhas. Cada app pronto é uma figurinha colada no seu número.
+- **Conceito:** página neutra em que as telas dos apps são o conteúdo. Uma família de letras, uma cor de apoio e a régua de progresso.
+- **Descartado:** álbum de figurinhas, considerado infantil pelo usuário. Evitar inclinações, adesivos, letras infladas e ilustrações no lugar de telas reais.
 - **Tokens:** `tokens.json` está `unconfigured` (revisão 0). O visual é proposta desta página, sem alterar a fonte oficial.
-
-## 5. Evidências
-
-- **Navegador:** 360, 640, 768, 900 e 1280 px por captura; 320 px sem rolagem lateral, por medição.
-- **Interação:** abrir o app por clique e por Enter; foco visível nos links da figurinha.
-- **Contraste calculado:** texto 8,41:1; números vazios 5,49:1; figurinha 18,5:1.
-- **Simulação:** 5 apps fictícios, contagem e total de 100 espaços corretos.
-- **Não testado:** celular físico, leitor de tela, página sem JavaScript, outros navegadores, site publicado.
