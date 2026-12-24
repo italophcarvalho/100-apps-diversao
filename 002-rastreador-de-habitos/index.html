@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rastreador de hábitos</title>
+<meta name="claude:search" content="App em português para acompanhar hábitos diários. A pessoa cadastra hábitos, marca o dia com um toque e vê os dias seguidos, o recorde, a porcentagem de dias cumpridos e o calendário do mês pintado com a cor de cada hábito. Blocos coloridos que se pintam ao tocar, feito para celular. Também: habit tracker, streak, rotina, corrente de dias.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --papel:light-dark(#fff,#121113);--tinta:light-dark(#17151a,#f4f2f6);--apoio:light-dark(#5f5a66,#aea8b6);
+  --campo:light-dark(#f3f2f4,#201e23);--sobre-cor:#17151a;
+  --acao:light-dark(#17151a,#f4f2f6);--sobre-acao:light-dark(#fff,#17151a);
+  --erro:light-dark(#b3261e,#ff9a92);--solta:cubic-bezier(.23,1,.32,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--papel);color:var(--tinta);font:500 16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,p,ul,dl,dd,fieldset{margin:0;padding:0;border:0}
+ul{list-style:none}
+button,input{font:inherit;color:inherit}
+button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}
+svg{display:block;width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible,label:has(:focus-visible){outline:3px solid var(--tinta);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.miolo{width:min(100%,1040px);margin:auto;padding-inline:16px}
+
+header{padding-block:24px 20px}
+h1{font-size:16px;font-weight:700}
+#dia{color:var(--apoio)}
+#placar{margin-top:12px;font-size:clamp(32px,9.5vw,48px);font-weight:800;line-height:1.05;letter-spacing:-.035em;text-wrap:balance}
+main{display:grid;gap:44px;padding-bottom:112px}
+h2{font-size:20px;font-weight:700;line-height:1.25}
+
+/* Cada hábito é um bloco que se pinta por inteiro ao ser marcado. */
+#habitos{display:grid;gap:8px}
+#habitos li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;overflow:hidden;border-radius:18px;background:color-mix(in srgb,var(--cor) 20%,var(--papel))}
+#habitos li::before{content:"";position:absolute;inset:0;background:var(--cor);transform:scaleX(0);transform-origin:left;transition:transform .28s var(--solta)}
+#habitos li.feito{color:var(--sobre-cor)}
+#habitos li.feito::before{transform:none}
+#habitos button{position:relative;outline-offset:-5px;border-radius:18px}
+#habitos li.feito button{outline-color:var(--sobre-cor)}
+.marcar{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:80px;padding:12px 4px 12px 16px;text-align:left}
+.marcar>i{display:grid;place-items:center;width:36px;height:36px;border:2.5px solid var(--cor);border-radius:50%}
+.marcar>i svg{stroke-width:3;opacity:0}
+.feito .marcar>i{background:var(--sobre-cor);border-color:var(--sobre-cor);color:var(--cor)}
+.feito .marcar>i svg{opacity:1}
+.marcar b{display:block;font-size:18px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.marcar small{font-size:14px;line-height:1.35}
+.marcar .parte{text-align:right;line-height:1.15}
+.parte strong{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.editar{display:grid;place-items:center;width:44px;height:64px}
+.botao{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding-inline:20px;border-radius:16px;background:var(--acao);color:var(--sobre-acao);font-weight:700}
+.botao:active,.leve:active{transform:scale(.98)}
+.botao[aria-disabled=true]{opacity:.6;cursor:progress}
+#novo{margin-top:8px}
+.leve{min-height:44px;padding-inline:16px;border-radius:14px;background:var(--campo);font-weight:700}
+#ideias{margin-bottom:8px;padding:20px 16px;border-radius:18px;background:var(--campo)}
+#habitos:not(:empty)+#ideias{margin-top:8px}
+#ideias p{margin-bottom:12px}
+#ideias ul{display:flex;flex-wrap:wrap;gap:8px}
+#ideias .leve{display:flex;align-items:center;gap:6px;padding-left:12px;background:var(--papel)}
+#ideias svg{width:20px;height:20px}
+
+.mes{display:flex;align-items:center;justify-content:space-between}
+.mes div{display:flex;margin-right:-10px}
+.mes button{display:grid;place-items:center;width:44px;height:44px;border-radius:12px}
+.mes button:hover:not(:disabled){background:var(--campo)}
+.mes button:disabled{opacity:.3;cursor:default}
+#filtro{display:flex;gap:8px;margin:8px -16px 0;padding:4px 16px;overflow-x:auto;scrollbar-width:none}
+#filtro::-webkit-scrollbar{display:none}
+#filtro button{flex:none;display:flex;align-items:center;gap:8px;max-width:220px;min-height:44px;padding-inline:14px;border-radius:14px;background:var(--campo);font-weight:700}
+#filtro span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#filtro i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--cor)}
+#filtro [aria-pressed=true]{background:var(--acao);color:var(--sobre-acao)}
+
+.semana,#grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.semana{margin-top:16px;color:var(--apoio);font-size:13px;text-align:center}
+#grade{row-gap:6px;margin-top:6px}
+#grade button{position:relative;height:46px;border-radius:14px;font-variant-numeric:tabular-nums}
+#grade button:disabled{cursor:default}
+#grade .fora{visibility:hidden}
+#grade .futuro{color:var(--apoio);opacity:.55}
+#grade .hoje{font-weight:800}
+#grade i{position:absolute;inset:0 3px;border-radius:13px}
+#grade b{position:relative;font-weight:inherit}
+/* Um hábito: dias seguidos viram uma faixa contínua. */
+.um #grade i{background:var(--campo)}
+.um #grade .futuro i{background:none}
+.um #grade .feito{color:var(--sobre-cor);font-weight:700}
+.um #grade .feito i{background:var(--cor)}
+.um #grade .antes i{left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+.um #grade .depois i{right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+.um #grade .hoje i{box-shadow:inset 0 0 0 2.5px var(--tinta)}
+.um #grade .hoje.feito i{box-shadow:inset 0 0 0 2.5px var(--sobre-cor)}
+/* Todos: cada hábito tem sua camada de cor dentro do dia. */
+.todos #grade button{height:56px}
+.todos #grade i{inset:22px 3px 0;border-radius:9px;background:var(--faixas,none),var(--campo)}
+.todos #grade .futuro i{background:none}
+.todos #grade b{position:absolute;inset:0 0 auto;font-size:14px;line-height:20px}
+.todos #grade .hoje b{width:max-content;margin-inline:auto;padding-inline:7px;border-radius:10px;background:var(--acao);color:var(--sobre-acao)}
+#dica{margin-top:12px;font-size:14px;color:var(--apoio)}
+
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
+dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+dd{font-size:clamp(30px,9vw,40px);font-weight:800;line-height:1.1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+dt{font-size:14px;line-height:1.35;color:var(--apoio)}
+#conta{margin-top:12px}
+
+#aviso{display:grid;gap:12px;margin-bottom:20px;padding:16px;border-radius:16px;background:var(--campo)}
+#aviso .leve{justify-self:start;background:var(--papel)}
+#onde{font-size:14px;color:var(--apoio)}
+
+dialog{width:min(100%,460px);max-width:none;max-height:92dvh;margin:auto auto 0;padding:20px 16px 24px;overflow:auto;border:0;border-radius:24px 24px 0 0;background:var(--papel);color:var(--tinta)}
+dialog::backdrop{background:#0009}
+dialog form{display:grid;gap:20px}
+.topo{display:flex;align-items:center;justify-content:space-between}
+.topo button{display:grid;place-items:center;width:44px;height:44px;margin-right:-8px;border-radius:12px}
+.rotulo{display:block;padding:0;margin-bottom:8px;font-weight:700}
+#nome{width:100%;height:56px;padding-inline:16px;border:0;border-radius:14px;background:var(--campo);font-size:18px;font-weight:700}
+#nome::placeholder{color:var(--apoio);font-weight:500}
+.cores{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.cores label{position:relative;display:grid;place-items:center;height:48px;border-radius:14px;background:var(--cor);color:var(--sobre-cor);cursor:pointer}
+.cores input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.cores svg{opacity:0;stroke-width:3}
+.cores :checked+svg{opacity:1}
+.falha{margin-top:8px;font-size:15px;font-weight:700;color:var(--erro)}
+#apagar{color:var(--erro)}
+
+#recado{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:2;width:fit-content;max-width:min(440px,100% - 32px);margin-inline:auto;display:flex;align-items:center;gap:8px;padding:6px 18px;border-radius:14px;background:var(--acao);color:var(--sobre-acao);box-shadow:0 8px 24px #0004}
+#recado span{padding-block:9px;overflow-wrap:anywhere}
+#recado button{min-height:44px;margin-right:-10px;padding-inline:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+#recado :focus-visible{outline-color:currentColor}
+
+@media(min-width:560px){dialog{margin-block:auto;padding:24px;border-radius:24px}}
+@media(min-width:820px){
+  .miolo{padding-inline:28px}
+  header{padding-block:44px 28px}
+  main{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px;align-items:start}
+  .larga{grid-column:1/-1}
+  .mes{margin-top:-10px}
+}
+@media(prefers-reduced-motion:reduce){*,::before{transition:none!important}.botao:active,.leve:active{transform:none}}
+@media(forced-colors:active){#habitos li,.leve,#grade i{border:1px solid}.feito i{border-width:4px!important}}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-feito" viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-9"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5.500v13M5.500 12h13"/></symbol>
+  <symbol id="i-editar" viewBox="0 0 24 24"><path d="m5 19 .9-3.900L15.600 5.400a1.900 1.900 0 0 1 2.700 0l.3.3a1.900 1.900 0 0 1 0 2.700L8.900 18.100zM13.800 7.200l3 3"/></symbol>
+  <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6.500 6.500 11 11M17.500 6.500l-11 11"/></symbol>
+  <symbol id="i-antes" viewBox="0 0 24 24"><path d="m14.500 6-6 6 6 6"/></symbol>
+  <symbol id="i-depois" viewBox="0 0 24 24"><path d="m9.500 6 6 6-6 6"/></symbol>
+</svg>
+
+<header class="miolo">
+  <h1>Rastreador de hábitos</h1>
+  <p id="dia"></p>
+  <p id="placar" role="status">Abrindo seus hábitos…</p>
+</header>
+
+<main class="miolo">
+  <section aria-label="Hábitos de hoje">
+    <div id="aviso" role="status" hidden>
+      <p id="aviso-texto"></p>
+      <button type="button" class="leve" id="testar" hidden>Testar sem salvar</button>
+    </div>
+    <ul id="habitos"></ul>
+    <div id="ideias" hidden>
+      <p id="ideias-texto"></p>
+      <ul id="ideias-lista"></ul>
+    </div>
+    <button type="button" class="botao" id="novo" hidden><svg aria-hidden="true"><use href="#i-mais"/></svg>Novo hábito</button>
+  </section>
+
+  <section id="calendario" aria-labelledby="nome-mes" hidden>
+    <div class="mes">
+      <h2 id="nome-mes" aria-live="polite"></h2>
+      <div>
+        <button type="button" id="antes" aria-label="Mês anterior"><svg aria-hidden="true"><use href="#i-antes"/></svg></button>
+        <button type="button" id="depois" aria-label="Próximo mês"><svg aria-hidden="true"><use href="#i-depois"/></svg></button>
+      </div>
+    </div>
+    <div id="filtro" role="group" aria-label="Hábito mostrado no calendário"></div>
+    <div class="semana" aria-hidden="true"><span>dom</span><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span></div>
+    <div id="grade"></div>
+    <p id="dica"></p>
+    <dl>
+      <div><dt id="r-atual"></dt><dd id="n-atual"></dd></div>
+      <div><dt>recorde de dias seguidos</dt><dd id="n-recorde"></dd></div>
+      <div><dt id="r-parte"></dt><dd id="n-parte"></dd></div>
+    </dl>
+    <p id="conta"></p>
+  </section>
+
+  <p id="onde" class="larga" role="status"></p>
+</main>
+
+<dialog id="janela" aria-labelledby="janela-titulo">
+  <form id="form" novalidate autocomplete="off">
+    <div class="topo">
+      <h2 id="janela-titulo"></h2>
+      <button type="button" id="fechar" aria-label="Fechar"><svg aria-hidden="true"><use href="#i-fechar"/></svg></button>
+    </div>
+    <div>
+      <label class="rotulo" for="nome">Nome</label>
+      <input id="nome" name="nome" type="text" maxlength="40" placeholder="Ex.: Caminhar 30 minutos" enterkeyhint="done" aria-describedby="e-nome">
+      <p class="falha" id="e-nome" role="alert" hidden></p>
+    </div>
+    <fieldset>
+      <legend class="rotulo">Cor</legend>
+      <div class="cores" id="cores"></div>
+    </fieldset>
+    <button class="botao" id="salvar">Salvar hábito</button>
+    <button type="button" class="leve" id="apagar" hidden></button>
+  </form>
+</dialog>
+
+<div id="recado" hidden><span id="recado-texto" role="status"></span><button type="button" id="desfazer">Desfazer</button></div>
+
+<script>
+{
+/* regras: funções puras, testadas em tests/regras.test.mjs */
+// Um dia é um número inteiro (dias desde 1970). Assim "ontem" é n - 1, sem fuso nem horário de verão.
+const DIA = 864e5;
+const CORES = { coral: '#ff8466', sol: '#ffc933', folha: '#5fd38a', ceu: '#66bdff', rosa: '#ff94c9', lilas: '#b9a4ff' };
+const NOME_MAXIMO = 40;
+
+function numero(s) { const [a, m, d] = s.split('-').map(Number); return Date.UTC(a, m - 1, d) / DIA; }
+function texto(n) { return new Date(n * DIA).toISOString().slice(0, 10); }
+function dataValida(s) { return typeof s === 'string' && /^20\d\d-[01]\d-[0-3]\d$/.test(s) && texto(numero(s)) === s; }
+// O dia de hoje no relógio da pessoa.
+function diaLocal(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DIA; }
+function inicioMes(n, soma = 0) { const d = new Date(n * DIA); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + soma, 1) / DIA; }
+function diaSemana(n) { return new Date(n * DIA).getUTCDay(); }
+
+// Registro salvo -> hábito, ou null se o formato estiver errado.
+function lerHabito(id, r) {
+  const nome = typeof r?.nome === 'string' ? r.nome.trim() : '';
+  if (!nome || nome.length > NOME_MAXIMO || !dataValida(r.desde)) return null;
+  const dias = new Set();
+  for (const [s, feito] of Object.entries(r.dias ?? {})) if (feito === true && dataValida(s)) dias.add(numero(s));
+  return { id, nome, cor: Object.hasOwn(CORES, r.cor) ? r.cor : 'coral', criadoEm: Number(r.criadoEm) || 0, desde: numero(r.desde), dias };
+}
+function escreverHabito({ nome, cor, criadoEm, desde, dias }) {
+  return { nome, cor, criadoEm, desde: texto(desde), dias: Object.fromEntries([...dias].sort((a, b) => a - b).map(n => [texto(n), true])) };
+}
+// Um dia marcado antes do cadastro puxa o começo para trás.
+function comeco(h) { let n = h.desde; for (const d of h.dias) if (d < n) n = d; return n; }
+
+// Hoje ainda não marcado não quebra a sequência: o dia não acabou.
+function sequencias(feito, de, hoje) {
+  let conta = 0, recorde = 0;
+  for (let n = de; n <= hoje; n++) {
+    if (feito(n)) recorde = Math.max(recorde, ++conta);
+    else if (n < hoje) conta = 0;
+  }
+  return { atual: conta, recorde };
+}
+// Dias cumpridos sobre dias que já valem; hoje só entra depois de marcado.
+function cumprimento(h, de, ate, hoje) {
+  let feitos = 0, total = 0;
+  for (let n = Math.max(de, comeco(h)); n <= Math.min(ate, hoje); n++) {
+    if (h.dias.has(n)) { feitos++; total++; } else if (n < hoje) total++;
+  }
+  return { feitos, total };
+}
+function somar(lista) { return lista.reduce((s, c) => ({ feitos: s.feitos + c.feitos, total: s.total + c.total }), { feitos: 0, total: 0 }); }
+// 100% só quando não faltou nenhum dia.
+function porcento({ feitos, total }) { return !total ? null : feitos === total ? 100 : Math.min(99, Math.round(feitos / total * 100)); }
+// Dia em que todos os hábitos que já existiam foram cumpridos.
+function diaCompleto(habitos, n) { const valem = habitos.filter(h => comeco(h) <= n); return valem.length > 0 && valem.every(h => h.dias.has(n)); }
+/* fim das regras */
+
+const $ = id => document.getElementById(id);
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const dataEscrita = (n, opcoes) => new Date(n * DIA).toLocaleDateString('pt-BR', { timeZone: 'UTC', ...opcoes });
+const maiuscula = s => s[0].toUpperCase() + s.slice(1);
+const mostrarParte = c => { const p = porcento(c); return p === null ? '–' : p + '%'; };
+function no(tag, classe, ...filhos) { const e = document.createElement(tag); if (classe) e.className = classe; e.append(...filhos); return e; }
+function icone(nome) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  u.setAttribute('href', '#i-' + nome); s.setAttribute('aria-hidden', 'true'); s.append(u);
+  return s;
+}
+function botao(classe, ...filhos) { const b = no('button', classe, ...filhos); b.type = 'button'; return b; }
+
+const IDEIAS = [['Treinar', 'coral'], ['Ler', 'sol'], ['Beber água', 'ceu']];
+const habitos = new Map(), mudancas = new Map(); // mudancas: toques que ainda estão sendo salvos
+let guarda = null, pronto = false, hoje = diaLocal(new Date());
+let mes = inicioMes(hoje), vista = 'todos', editando = null, confirmando = false;
+
+/* ---------- tela ---------- */
+function lista() {
+  return [...habitos.values()].map(h => {
+    const minhas = [...mudancas.values()].filter(m => m.id === h.id);
+    if (!minhas.length) return h;
+    const dias = new Set(h.dias);
+    for (const m of minhas) m.valor ? dias.add(m.n) : dias.delete(m.n);
+    return { ...h, dias };
+  }).sort((a, b) => a.criadoEm - b.criadoEm || a.id.localeCompare(b.id));
+}
+// Reaproveita os elementos já na tela, para não perder o foco nem a animação.
+function sincronizar(pai, itens, criar, atualizar) {
+  const velhos = new Map([...pai.children].map(e => [e.dataset.id, e]));
+  itens.forEach((item, i) => {
+    let e = velhos.get(item.id);
+    if (!e) { e = criar(item); e.dataset.id = item.id; }
+    velhos.delete(item.id);
+    atualizar(e, item);
+    if (pai.children[i] !== e) pai.insertBefore(e, pai.children[i] ?? null);
+  });
+  velhos.forEach(e => e.remove());
+}
+
+function desenhar() {
+  hoje = diaLocal(new Date());
+  $('dia').textContent = maiuscula(dataEscrita(hoje, { weekday: 'long', day: 'numeric', month: 'long' }));
+  if (!pronto) return;
+  const todos = lista(), feitos = todos.filter(h => h.dias.has(hoje)).length;
+  if (vista !== 'todos' && !habitos.has(vista)) vista = 'todos';
+
+  const placar = !todos.length ? 'Escolha seu primeiro hábito' : feitos === todos.length ? 'Tudo feito hoje' : `${feitos} de ${todos.length} ${todos.length === 1 ? 'feito' : 'feitos'} hoje`;
+  if ($('placar').textContent !== placar) $('placar').textContent = placar;
+  $('novo').hidden = false;
+
+  sincronizar($('habitos'), todos, () => {
+    const marcar = botao('marcar', no('i', '', icone('feito')), no('span', '', no('b'), no('small')), no('span', 'parte', no('strong'), no('small', '', 'no mês')));
+    return no('li', '', marcar, botao('editar', icone('editar')));
+  }, (li, h) => {
+    const feito = h.dias.has(hoje), { atual } = sequencias(n => h.dias.has(n), comeco(h), hoje);
+    li.classList.toggle('feito', feito);
+    li.style.setProperty('--cor', CORES[h.cor]);
+    li.querySelector('.marcar').setAttribute('aria-pressed', feito);
+    li.querySelector('b').textContent = h.nome;
+    li.querySelector('small').textContent = !atual ? 'Toque para começar' : plural(atual, 'dia seguido', 'dias seguidos') + (feito ? '' : ', falta hoje');
+    li.querySelector('strong').textContent = mostrarParte(cumprimento(h, inicioMes(hoje), hoje, hoje));
+    li.querySelector('.editar').setAttribute('aria-label', 'Editar ' + h.nome);
+  });
+
+  const nomes = new Set(todos.map(h => h.nome.toLowerCase()));
+  const ideias = todos.length < 3 ? IDEIAS.filter(([nome]) => !nomes.has(nome.toLowerCase())) : [];
+  $('ideias').hidden = !ideias.length;
+  $('ideias-texto').textContent = todos.length ? 'Quer acompanhar mais algum?' : 'Toque em uma ideia para adicionar ou crie um hábito com o seu nome.';
+  sincronizar($('ideias-lista'), ideias.map(([id]) => ({ id })), i => no('li', '', botao('leve', icone('mais'), i.id)), () => {});
+
+  $('calendario').hidden = !todos.length;
+  if (todos.length) desenharMes(todos);
+}
+
+const celulas = Array.from({ length: 42 }, () => { const b = botao('', no('i'), no('b')); $('grade').append(b); return b; });
+function desenharMes(todos) {
+  const um = todos.find(h => h.id === vista), alvo = um ? [um] : todos;
+  const fim = inicioMes(mes, 1) - 1, nomeMes = dataEscrita(mes, { month: 'long' });
+  $('calendario').className = um ? 'um' : 'todos';
+  $('calendario').style.setProperty('--cor', um ? CORES[um.cor] : 'transparent');
+  $('nome-mes').textContent = maiuscula(dataEscrita(mes, { month: 'long', year: 'numeric' }));
+  $('depois').disabled = mes >= inicioMes(hoje);
+  $('antes').disabled = mes <= numero('2000-01-01');
+
+  sincronizar($('filtro'), [{ id: 'todos', nome: 'Todos' }, ...todos], h => botao('', ...(h.cor ? [no('i')] : []), no('span')), (b, h) => {
+    b.setAttribute('aria-pressed', h.id === vista);
+    b.querySelector('span').textContent = h.nome;
+    if (h.cor) b.style.setProperty('--cor', CORES[h.cor]);
+  });
+
+  const primeira = mes - diaSemana(mes);
+  celulas.forEach((b, i) => {
+    const n = primeira + i, fora = n < mes || n > fim, futuro = n > hoje, feito = !!um?.dias.has(n);
+    b.hidden = i >= 28 && primeira + i - i % 7 > fim; // semana inteira fora do mês
+    b.className = [fora && 'fora', futuro && 'futuro', n === hoje && 'hoje', feito && 'feito', feito && um.dias.has(n - 1) && 'antes', feito && um.dias.has(n + 1) && 'depois'].filter(Boolean).join(' ');
+    b.disabled = fora || futuro || !um;
+    b.dataset.n = n;
+    b.lastChild.textContent = new Date(n * DIA).getUTCDate();
+    const dia = dataEscrita(n, { day: 'numeric', month: 'long' });
+    if (um) {
+      b.setAttribute('aria-pressed', feito);
+      b.setAttribute('aria-label', `${um.nome}, ${dia}`);
+    } else {
+      const altura = 100 / todos.length, cumpridos = todos.filter(h => h.dias.has(n));
+      const faixas = todos.map((h, k) => `${h.dias.has(n) ? CORES[h.cor] : 'transparent'} ${k * altura}% ${(k + 1) * altura}%`);
+      b.style.setProperty('--faixas', cumpridos.length ? `linear-gradient(${faixas})` : 'none');
+      b.removeAttribute('aria-pressed');
+      b.setAttribute('aria-label', `${dia}: ${cumpridos.length ? cumpridos.map(h => h.nome).join(', ') : 'nada marcado'}`);
+    }
+  });
+  $('dica').textContent = um ? 'Esqueceu de marcar? Toque no dia para corrigir.' : 'Cada cor é um hábito. Escolha um acima para ver só ele ou corrigir um dia.';
+
+  const de = Math.min(...alvo.map(comeco));
+  const { atual, recorde } = sequencias(um ? n => um.dias.has(n) : n => diaCompleto(todos, n), de, hoje);
+  const noMes = somar(alvo.map(h => cumprimento(h, mes, fim, hoje))), geral = somar(alvo.map(h => cumprimento(h, de, hoje, hoje)));
+  $('n-atual').textContent = atual;
+  $('r-atual').textContent = um ? (atual === 1 ? 'dia seguido' : 'dias seguidos') : (atual === 1 ? 'dia seguido com tudo feito' : 'dias seguidos com tudo feito');
+  $('n-recorde').textContent = recorde;
+  $('n-parte').textContent = mostrarParte(noMes);
+  $('r-parte').textContent = um ? `dos dias cumpridos em ${nomeMes}` : `cumprido em ${nomeMes}`;
+  const unidade = um ? ['dia', 'dias'] : ['marcação', 'marcações'];
+  $('conta').textContent = !noMes.total ? `Ainda não há dias para contar em ${nomeMes}.`
+    : `${noMes.feitos} de ${plural(noMes.total, ...unidade)} em ${nomeMes}. Desde o começo, ${mostrarParte(geral)}.`;
+}
+
+let relogio, aoDesfazer = null;
+function recado(frase, desfazer) {
+  clearTimeout(relogio);
+  $('recado-texto').textContent = frase;
+  $('desfazer').hidden = !desfazer; aoDesfazer = desfazer || null;
+  $('recado').hidden = false;
+  relogio = setTimeout(() => { $('recado').hidden = true; }, desfazer ? 10000 : 5000);
+}
+function avisar(frase, testar) { $('aviso').hidden = !frase; $('aviso-texto').textContent = frase || ''; $('testar').hidden = !testar; }
+
+/* ---------- onde os hábitos ficam ---------- */
+let lugar = '', pendentes = 0, lento;
+function situacao() { $('onde').textContent = pendentes ? 'Salvando…' : lugar; }
+function receber(registros) {
+  habitos.clear();
+  for (const [id, r] of registros) { const h = lerHabito(id, r); if (h) habitos.set(id, h); }
+  pronto = true; desenhar();
+}
+// Uma gravação por vez em cada hábito, com uma nova tentativa se a rede falhar.
+const filas = new Map();
+function salvar(id, gravar) {
+  pendentes++; situacao();
+  lento ??= setTimeout(() => avisar('Ainda estou tentando salvar. Confira sua internet e deixe o app aberto.'), 10000);
+  const tarefa = (filas.get(id) ?? Promise.resolve()).then(async () => {
+    try { await gravar(); } catch (e) {
+      if (e?.code !== 'unavailable') throw e;
+      await new Promise(r => setTimeout(r, 600 + Math.random() * 600));
+      await gravar();
+    }
+  }).finally(() => {
+    if (!--pendentes) { if (lento) clearTimeout(lento); lento = undefined; if (guarda && !guarda.teste) avisar(''); }
+    situacao();
+  });
+  filas.set(id, tarefa.catch(() => {}));
+  return tarefa;
+}
+const motivo = e => e?.code === 'quota_exceeded' ? 'o espaço do app está cheio.' : 'confira a internet e tente de novo.';
+
+function guardaSimples(ler, gravar) {
+  const mexer = f => { const tudo = ler(); f(tudo); gravar(tudo); receber(Object.entries(tudo)); };
+  receber(Object.entries(ler()));
+  return {
+    por: async (id, r) => mexer(t => { t[id] = r; }),
+    mudar: async (id, r) => mexer(t => { if (!t[id]) throw Error('sumiu'); t[id] = { ...t[id], ...r, dias: { ...t[id].dias, ...r.dias } }; }),
+    tirar: async id => mexer(t => { delete t[id]; }),
+  };
+}
+function guardaLocal() {
+  const CHAVE = 'rastreador-de-habitos-v1', ler = () => JSON.parse(localStorage.getItem(CHAVE) || '{}');
+  guarda = guardaSimples(ler, t => localStorage.setItem(CHAVE, JSON.stringify(t)));
+  addEventListener('storage', e => { if (e.key === CHAVE) receber(Object.entries(ler())); });
+  lugar = 'Seus hábitos ficam salvos só neste navegador.';
+}
+function guardaTeste() {
+  let memoria = {};
+  guarda = { ...guardaSimples(() => structuredClone(memoria), t => { memoria = t; }), teste: true };
+  avisar('Modo de teste: nada do que você marcar aqui será salvo.');
+}
+function semDados(frase) {
+  guarda = null;
+  if (!pronto) $('placar').textContent = 'Hábitos indisponíveis';
+  avisar(frase, !pronto);
+}
+async function abrirDados() {
+  // Aberto como página própria (arquivo no computador ou outro site), fora do Claude.
+  if (!window.claude?.use && self === top) {
+    try { guardaLocal(); situacao(); } catch { semDados('Este navegador não deixou abrir os hábitos salvos. Confira se o armazenamento de sites está liberado.'); }
+    return;
+  }
+  const FALHOU = 'Não consegui abrir seus hábitos salvos. Nada foi apagado. Entre na sua conta do Claude e abra o app de novo.';
+  const demora = setTimeout(() => avisar('Está demorando para abrir seus hábitos. Confira sua internet; eles aparecem assim que a conexão voltar.'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const eu = await user?.id();
+    if (!db || !eu) { clearTimeout(demora); return semDados(FALHOU); }
+    const colecao = db.collection('data/users/' + eu);
+    colecao.onSnapshot(s => {
+      const confirmado = !s.metadata.fromCache;
+      if (confirmado) { clearTimeout(demora); if (!pendentes) avisar(''); }
+      // Uma cópia vazia ainda não confirmada não quer dizer que não há hábitos.
+      if (confirmado || s.docs.length) receber(s.docs.map(d => [d.id, d.data()]));
+    }, () => { clearTimeout(demora); semDados(FALHOU); });
+    // update junta os dias marcados em outros aparelhos em vez de trocar o registro inteiro.
+    guarda = { por: (id, r) => colecao.doc(id).set(r), mudar: (id, r) => colecao.doc(id).update(r), tirar: id => colecao.doc(id).delete() };
+    lugar = 'Seus hábitos ficam salvos na sua conta e só você vê.';
+    situacao();
+  } catch { clearTimeout(demora); semDados(FALHOU); }
+}
+
+/* ---------- ações ---------- */
+const SEM_GUARDA = 'Seus dados não estão disponíveis agora. Tente de novo em instantes.';
+async function marcar(id, n) {
+  const h = lista().find(x => x.id === id);
+  if (!h) return;
+  if (!guarda) return recado(SEM_GUARDA);
+  const chave = id + '|' + n, mudanca = { id, n, valor: !h.dias.has(n) };
+  mudancas.set(chave, mudanca); desenhar();
+  try {
+    await salvar(id, () => guarda.mudar(id, { dias: { [texto(n)]: mudanca.valor } }));
+    const dias = habitos.get(id)?.dias;
+    mudanca.valor ? dias?.add(n) : dias?.delete(n);
+  } catch (e) { recado(`Não salvou ${h.nome}: ${motivo(e)}`); }
+  if (mudancas.get(chave) === mudanca) mudancas.delete(chave);
+  desenhar();
+}
+async function criar(nome, cor) {
+  const agora = Date.now(), id = 'h' + agora.toString(36) + Math.random().toString(36).slice(2, 8);
+  const r = { nome, cor, criadoEm: agora, desde: texto(diaLocal(new Date())), dias: {} };
+  await salvar(id, () => guarda.por(id, r));
+  habitos.set(id, lerHabito(id, r)); desenhar();
+}
+function corLivre() {
+  const usadas = [...habitos.values()].map(h => h.cor), vezes = c => usadas.filter(u => u === c).length;
+  return Object.keys(CORES).reduce((a, b) => vezes(b) < vezes(a) ? b : a);
+}
+
+$('habitos').addEventListener('click', e => {
+  const b = e.target.closest('button'), id = b?.closest('li').dataset.id;
+  if (b) b.matches('.marcar') ? marcar(id, hoje) : abrirJanela(id);
+});
+$('grade').addEventListener('click', e => { const b = e.target.closest('button'); if (b && vista !== 'todos') marcar(vista, Number(b.dataset.n)); });
+$('filtro').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  vista = b.dataset.id; desenhar(); b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
+$('antes').addEventListener('click', () => { mes = inicioMes(mes, -1); desenhar(); });
+$('depois').addEventListener('click', () => { mes = inicioMes(mes, 1); desenhar(); });
+$('ideias-lista').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (!guarda) return recado(SEM_GUARDA);
+  const nome = b.parentNode.dataset.id, cor = IDEIAS.find(i => i[0] === nome)[1];
+  b.disabled = true;
+  try { await criar(nome, cor); ($('ideias-lista').querySelector('button') || $('novo')).focus({ preventScroll: true }); }
+  catch (erro) { b.disabled = false; recado('Não adicionou: ' + motivo(erro)); }
+});
+
+/* ---------- criar e editar ---------- */
+$('cores').append(...Object.entries({ coral: 'Coral', sol: 'Amarelo', folha: 'Verde', ceu: 'Azul', rosa: 'Rosa', lilas: 'Lilás' }).map(([id, nome]) => {
+  const campo = no('input'), rotulo = no('label', '', campo, icone('feito'), no('span', 'sr', nome));
+  Object.assign(campo, { type: 'radio', name: 'cor', id: 'c-' + id, value: id });
+  rotulo.style.setProperty('--cor', CORES[id]);
+  return rotulo;
+}));
+function falhaNome(frase) {
+  $('e-nome').textContent = frase || ''; $('e-nome').hidden = !frase;
+  frase ? $('nome').setAttribute('aria-invalid', 'true') : $('nome').removeAttribute('aria-invalid');
+}
+function abrirJanela(id, rascunho) {
+  const h = habitos.get(id);
+  editando = h ? id : null; confirmando = false; falhaNome('');
+  $('janela-titulo').textContent = h ? 'Editar hábito' : 'Novo hábito';
+  $('nome').value = rascunho?.nome ?? h?.nome ?? '';
+  $('form').elements.cor.value = rascunho?.cor ?? h?.cor ?? corLivre();
+  $('apagar').hidden = !h; $('apagar').textContent = 'Apagar hábito';
+  if (!$('janela').open) $('janela').showModal();
+  if (!h) $('nome').focus();
+}
+$('novo').addEventListener('click', () => abrirJanela(null));
+$('fechar').addEventListener('click', () => $('janela').close());
+$('janela').addEventListener('click', e => { // toque fora da janela
+  const r = $('janela').getBoundingClientRect();
+  if (e.target === $('janela') && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) $('janela').close();
+});
+$('nome').addEventListener('input', () => falhaNome(''));
+
+let gravando = false;
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (gravando) return;
+  const nome = $('nome').value.trim().replace(/\s+/g, ' '), cor = $('form').elements.cor.value, id = editando;
+  const repetido = [...habitos.values()].some(h => h.id !== id && h.nome.toLowerCase() === nome.toLowerCase());
+  if (!nome || repetido || !guarda) {
+    falhaNome(!nome ? 'Dê um nome ao hábito.' : repetido ? 'Você já tem um hábito com esse nome.' : SEM_GUARDA);
+    return $('nome').focus();
+  }
+  gravando = true; $('salvar').setAttribute('aria-disabled', 'true');
+  try {
+    if (id) {
+      await salvar(id, () => guarda.mudar(id, { nome, cor }));
+      const h = habitos.get(id); if (h) habitos.set(id, { ...h, nome, cor });
+      desenhar();
+    } else await criar(nome, cor);
+    $('janela').close();
+  } catch (erro) { falhaNome('Não salvou: ' + motivo(erro)); }
+  gravando = false; $('salvar').removeAttribute('aria-disabled');
+});
+$('apagar').addEventListener('click', async () => {
+  const id = editando, h = lista().find(x => x.id === id);
+  if (!h || gravando) return;
+  if (!confirmando) {
+    confirmando = true;
+    $('apagar').textContent = h.dias.size ? `Apagar mesmo, com ${plural(h.dias.size, 'dia marcado', 'dias marcados')}?` : 'Apagar mesmo?';
+    return;
+  }
+  if (!guarda) return falhaNome(SEM_GUARDA);
+  const registro = escreverHabito(h);
+  gravando = true;
+  try {
+    await salvar(id, () => guarda.tirar(id));
+    habitos.delete(id); $('janela').close(); desenhar(); $('novo').focus({ preventScroll: true });
+    const devolver = async () => {
+      try { await salvar(id, () => guarda.por(id, registro)); habitos.set(id, lerHabito(id, registro)); desenhar(); recado(`${h.nome} voltou com todos os dias`); }
+      catch { recado('Não consegui desfazer. Tente de novo.', devolver); }
+    };
+    recado(`${h.nome} apagado`, devolver);
+  } catch (erro) { falhaNome('Não apagou: ' + motivo(erro)); }
+  gravando = false;
+});
+$('desfazer').addEventListener('click', () => { const f = aoDesfazer; aoDesfazer = null; $('recado').hidden = true; f?.(); });
+$('testar').addEventListener('click', guardaTeste);
+
+// Vira o dia com o app aberto.
+function virouDia() {
+  const agora = diaLocal(new Date());
+  if (agora === hoje) return;
+  if (mes === inicioMes(hoje)) mes = inicioMes(agora);
+  desenhar();
+}
+setInterval(virouDia, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) virouDia(); });
+
+/* ---------- início: uma versão nova do app recarrega a página; o que estava aberto volta ---------- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ vista, mes, janela: $('janela').open ? { id: editando, nome: $('nome').value, cor: $('form').elements.cor.value } : null }));
+function iniciar(antes) {
+  if (Number.isInteger(antes?.mes)) mes = antes.mes;
+  desenhar();
+  abrirDados().then(() => {
+    const voltar = () => {
+      if (!pronto) return setTimeout(voltar, 100);
+      if (antes?.vista) { vista = antes.vista; desenhar(); }
+      if (antes?.janela && !$('janela').open) abrirJanela(antes.janela.id, antes.janela);
+    };
+    if (antes?.vista || antes?.janela) voltar();
+  });
+}
+hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data);
+}
+</script>
+</body>
+</html>

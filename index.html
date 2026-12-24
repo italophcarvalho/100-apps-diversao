@@ -37,6 +37,7 @@ h1 span{display:block}
 .abertura p{max-width:34em;text-wrap:pretty}
 #progresso{font-weight:700}
 
+main{overflow-x:clip} /* a figurinha gira ao entrar e alargaria a página no celular */
 .album{display:grid;grid-template-columns:repeat(var(--colunas),minmax(0,1fr));gap:var(--vao)}
 .vazio{display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--espaco);color:var(--numero);font:400 12px/1 var(--titulo)}
 .vazio::before{content:"";padding-top:100%} /* quadrado, mas estica junto com a figurinha ao lado */
@@ -88,7 +89,7 @@ footer a{display:inline-block;padding-block:10px;font-weight:700}
   <h1><span>100 apps</span> <span>por diversão</span></h1>
   <div class="abertura">
     <p>Estou criando cem apps pequenos para aprender na prática. Cada app pronto vira uma figurinha neste álbum.</p>
-    <p id="progresso">1 de 100 figurinhas coladas</p>
+    <p id="progresso">2 de 100 figurinhas coladas</p>
   </div>
 </header>
 
@@ -112,6 +113,32 @@ footer a{display:inline-block;padding-block:10px;font-weight:700}
           <h2><a href="001-controle-de-gastos/index.html">Controle de gastos</a></h2>
           <p>Anote um gasto em segundos e veja para onde foi o dinheiro do mês.</p>
           <a class="codigo" aria-label="Ver código de Controle de gastos" href="https://github.com/italophcarvalho/100-apps-diversao/tree/main/001-controle-de-gastos">Ver código</a>
+        </div>
+      </div></div>
+    </li>
+    <li class="app" data-numero="2" style="--cor:#ff8466;--sobre:#17151a">
+      <div class="colada"><div class="papel">
+        <div class="arte" aria-hidden="true">
+          <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice">
+            <g transform="rotate(-6 200 120)">
+              <rect x="102" y="38" width="196" height="190" rx="16" fill="#fff"/>
+              <path fill="currentColor" d="M102 72V54a16 16 0 0 1 16-16h164a16 16 0 0 1 16 16v18z"/>
+              <path fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" d="M146 26v22M254 26v22"/>
+              <g fill="none" stroke-width="24" stroke-linecap="round">
+                <path stroke="#e9e7ec" d="M130 98h140M130 132h140M130 166h140"/>
+                <path stroke="#ffc933" d="M165 98h105"/>
+                <path stroke="#66bdff" d="M130 132h70"/>
+                <path stroke="#5fd38a" d="M130 166h105"/>
+              </g>
+              <path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="m228 166 5 5 10-11"/>
+            </g>
+          </svg>
+          <b>002</b>
+        </div>
+        <div class="legenda">
+          <h2><a href="002-rastreador-de-habitos/index.html">Rastreador de hábitos</a></h2>
+          <p>Marque o dia com um toque e veja sua sequência pintar o calendário.</p>
+          <a class="codigo" aria-label="Ver código de Rastreador de hábitos" href="https://github.com/italophcarvalho/100-apps-diversao/tree/main/002-rastreador-de-habitos">Ver código</a>
         </div>
       </div></div>
     </li>
