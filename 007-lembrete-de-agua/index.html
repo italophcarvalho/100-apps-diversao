@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lembrete de água</title>
+<meta name="claude:search" content="App em português para beber água ao longo do dia. A pessoa define a meta em ml, toca em um copo cada vez que bebe e vê quanto falta, com uma garrafa graduada que vai enchendo. Mostra um aviso na tela a cada hora, os copos de hoje e os últimos 7 dias. Fundo branco, água azul e amarelo-limão, feito para celular. Também: water tracker, hidratação, contador de copos.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --fundo:light-dark(#fff,#04202f);--tinta:light-dark(#062b3f,#eaf7fd);--apoio:light-dark(#4a6675,#a3c0ce);
+  --copo:light-dark(#dcf2fd,#0d384f);--vidro:light-dark(#a9d8ef,#3d718b);--dentro:light-dark(#f1fafe,#082b3d);
+  --agua-a:#62ccf8;--agua-b:#128ed8;--marca:light-dark(#062b3f73,#d9f1fb99);--brilho:light-dark(#ffffff8c,#ffffff3d);--limao:#ffdc3d;--sobre-limao:#062b3f;
+  --erro:light-dark(#b3261e,#ffa59d);--solta:cubic-bezier(.23,1,.32,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:500 16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,p,ul,fieldset{margin:0;padding:0;border:0}
+ul{list-style:none}
+button,input{font:inherit;color:inherit}
+button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--tinta);outline-offset:2px}
+.icone{display:block;width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.miolo{width:min(100%,1040px);margin:auto;padding-inline:16px}
+
+claude-header{display:flex;align-items:center;gap:8px;min-height:60px}
+h1{flex:1;font-size:16px;font-weight:700}
+.quadro{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px}
+.quadro:hover{background:var(--copo)}
+main{display:grid;gap:44px;padding-bottom:112px}
+h2{font-size:20px;font-weight:800;line-height:1.25}
+
+/* Hoje: a garrafa de um lado, os copos do outro */
+#falta{font-size:clamp(34px,10.4vw,52px);font-weight:800;line-height:1.05;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#conta{margin-top:4px;color:var(--apoio)}
+#mesa{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:stretch;margin-top:20px}
+#garrafa{display:block;width:100%;max-height:460px}
+#garrafa text{fill:var(--apoio);font:700 16.5px Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#nivel{transition:transform .9s var(--solta)}
+#onda.mexe{animation:onda 1.1s ease-out 2}
+@keyframes onda{0%{transform:none}50%{transform:translateX(-60px)}100%{transform:translateX(-120px)}}
+#copos{display:grid;grid-auto-rows:minmax(76px,1fr);gap:8px}
+#copos button{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;padding:8px 8px 8px 10px;border-radius:20px;background:var(--copo);text-align:left;font-weight:800;font-size:20px;line-height:1.1;letter-spacing:-.02em;transition:transform .14s var(--solta)}
+#copos button:active,.botao:active,.leve:active{transform:scale(.97)}
+#copos small{display:block;font-size:14px;font-weight:500;letter-spacing:0}
+#copos svg{width:44px;height:52px}
+#copos .icone{width:28px;height:28px;margin:auto}
+#copos .outro{font-size:16px;letter-spacing:0}
+#inicio{display:flex;flex-direction:column;justify-content:center;gap:12px}
+#proximo{margin-top:16px;display:flex;align-items:center;gap:8px;color:var(--apoio)}
+#proximo .icone{width:20px;height:20px}
+
+.rotulo{display:block;padding:0;margin-bottom:8px;font-weight:700;line-height:1.3}
+.campo{display:flex;align-items:center;height:56px;padding-inline:14px;border-radius:16px;background:var(--copo)}
+.campo:focus-within{outline:3px solid var(--tinta);outline-offset:2px}
+.campo input{flex:1;width:0;height:100%;padding:0;border:0;outline:0;background:none;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.falha{font-size:15px;font-weight:700;color:var(--erro);line-height:1.35}
+.botao{display:block;width:100%;min-height:54px;padding-inline:16px;border-radius:16px;background:var(--tinta);color:var(--fundo);font-weight:700}
+.leve{min-height:44px;padding-inline:16px;border-radius:14px;background:var(--copo);font-weight:700}
+.metas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.metas button{padding-inline:4px;font-variant-numeric:tabular-nums}
+
+/* Registro do dia e semana */
+#lista{margin-top:8px}
+#lista li{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;align-items:center;min-height:52px;font-variant-numeric:tabular-nums}
+#lista li+li{border-top:1px solid var(--copo)}
+#lista time{color:var(--apoio)}
+#lista b{font-size:18px;font-weight:700}
+#vazio{margin-top:8px;color:var(--apoio)}
+#semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:20px;text-align:center;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+#semana i{position:relative;display:block;height:128px;margin-block:6px;border-radius:12px;background:var(--copo);overflow:hidden}
+#semana i::before{content:"";position:absolute;inset:auto 0 0;height:var(--parte);background:linear-gradient(var(--agua-a),var(--agua-b))}
+#semana .bateu i::after{content:"";position:absolute;inset:0 0 auto;height:14px;background:var(--limao)}
+#semana span{color:var(--apoio)}
+#semana .hoje span{color:var(--tinta);font-weight:800}
+#legenda{margin-top:12px;font-size:14px;color:var(--apoio)}
+#onde{font-size:14px;color:var(--apoio)}
+#problema{display:grid;gap:12px;margin-bottom:20px;padding:16px;border-radius:16px;background:var(--copo)}
+#problema .leve{justify-self:start;background:var(--fundo)}
+
+/* Aviso de cada hora */
+#aviso{position:fixed;inset:0 0 auto;z-index:3}
+#aviso>div{display:grid;gap:14px;padding:20px max(16px,calc(50vw - 504px)) 18px;background:var(--limao);color:var(--sobre-limao);box-shadow:0 10px 30px #0003;animation:desce .35s var(--solta)}
+@keyframes desce{from{transform:translateY(-100%)}}
+#aviso h2{font-size:28px;line-height:1.1;letter-spacing:-.02em}
+#aviso p{margin-top:4px}
+#aviso .acoes{display:flex;flex-wrap:wrap;gap:8px}
+#aviso button{min-height:48px;padding-inline:18px;border-radius:14px;font-weight:700}
+#aviso #bebi{background:var(--sobre-limao);color:#fff}
+#aviso #depois{background:#0000001a}
+#aviso :focus-visible{outline-color:var(--sobre-limao)}
+
+dialog{width:min(100%,460px);max-width:none;max-height:92dvh;margin:auto auto 0;padding:20px 16px 24px;overflow:auto;border:0;border-radius:24px 24px 0 0;background:var(--fundo);color:var(--tinta)}
+dialog::backdrop{background:#0009}
+dialog form{display:grid;gap:20px}
+.topo{display:flex;align-items:center;justify-content:space-between}
+.liga{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;gap:12px;min-height:44px;font-weight:700;cursor:pointer}
+.liga input{appearance:none;position:relative;width:52px;height:32px;margin:0;border-radius:16px;background:var(--vidro);cursor:pointer;transition:background .15s}
+.liga input::before{content:"";position:absolute;inset:4px auto 4px 4px;width:24px;border-radius:50%;background:#fff;transition:transform .15s var(--solta)}
+.liga input:checked{background:var(--agua-b)}
+.liga input:checked::before{transform:translateX(20px)}
+
+#recado{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:2;width:fit-content;max-width:min(440px,100% - 32px);margin-inline:auto;display:flex;align-items:center;gap:8px;padding:6px 18px;border-radius:14px;background:var(--tinta);color:var(--fundo);box-shadow:0 8px 24px #0004}
+#recado span{padding-block:9px}
+#recado button{min-height:44px;margin-right:-10px;padding-inline:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+#recado :focus-visible{outline-color:currentColor}
+
+@media(min-width:560px){
+  dialog{margin-block:auto;padding:24px;border-radius:24px}
+  #copos button{grid-template-columns:64px minmax(0,1fr);padding-left:20px;font-size:24px}
+}
+@media(min-width:820px){
+  .miolo{padding-inline:28px}
+  main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:44px 72px;padding-top:16px}
+  #hoje{grid-row:span 2}
+  #onde{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){*,::before{transition:none!important;animation:none!important}}
+@media(forced-colors:active){#copos button,.campo,.leve,#semana i,.liga input{border:1px solid}}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/></symbol>
+  <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.500V12l3 2"/></symbol>
+</svg>
+
+<claude-header class="miolo">
+  <h1>Lembrete de água</h1>
+  <button type="button" class="quadro" id="ajustes" aria-label="Meta, copos e avisos" hidden><svg class="icone" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
+</claude-header>
+
+<div id="aviso" role="alert"></div>
+
+<main class="miolo">
+  <section id="hoje" aria-label="Água de hoje">
+    <div id="problema" role="status" hidden>
+      <p id="problema-texto"></p>
+      <button type="button" class="leve" id="testar" hidden>Usar sem salvar</button>
+    </div>
+    <div role="status">
+      <p id="falta">Abrindo…</p>
+      <p id="conta">Buscando seus copos de hoje.</p>
+    </div>
+    <div id="mesa">
+      <svg id="garrafa" viewBox="18 0 206 400" role="img" aria-label="Garrafa vazia">
+        <defs>
+          <linearGradient id="agua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#62ccf8"/><stop offset="1" stop-color="#128ed8"/></linearGradient>
+          <clipPath id="corpo"><path d="M70 48h40v22c0 22 46 34 46 78v210q0 34-34 34H58q-34 0-34-34V148c0-44 46-56 46-78z"/></clipPath>
+        </defs>
+        <path d="M70 48h40v22c0 22 46 34 46 78v210q0 34-34 34H58q-34 0-34-34V148c0-44 46-56 46-78z" fill="var(--dentro)"/>
+        <g clip-path="url(#corpo)">
+          <g id="nivel" style="transform:translateY(290px)">
+            <path id="onda" d="M0 120q30-9 60 0t60 0 60 0 60 0 60 0 60 0V460H0z" fill="url(#agua)"/>
+          </g>
+          <path d="M128 40h40v360h-40z" fill="#062b3f" opacity=".07"/>
+          <path d="M42 168v176" stroke="var(--brilho)" stroke-width="9" stroke-linecap="round"/>
+        </g>
+        <path d="M70 48h40v22c0 22 46 34 46 78v210q0 34-34 34H58q-34 0-34-34V148c0-44 46-56 46-78z" fill="none" stroke="var(--vidro)" stroke-width="5"/>
+        <g id="marcas"></g>
+        <rect x="60" y="6" width="60" height="38" rx="9" fill="#ffdc3d"/>
+        <path d="M74 14v22M86 14v22M98 14v22" stroke="#062b3f" stroke-width="3" stroke-linecap="round" opacity=".22"/>
+        <path d="M108 6h3q9 0 9 9v20q0 9-9 9h-3z" fill="#062b3f" opacity=".12"/>
+      </svg>
+      <div id="copos" hidden></div>
+      <form id="inicio" novalidate autocomplete="off" hidden>
+        <label class="rotulo" for="meta-inicial" style="margin:0">Quanto você quer beber por dia?</label>
+        <div class="campo"><input id="meta-inicial" inputmode="numeric" value="2.000" maxlength="6" enterkeyhint="done" aria-describedby="e-inicio"><span>ml</span></div>
+        <div class="metas" id="metas"></div>
+        <p class="falha" id="e-inicio" role="alert"></p>
+        <button class="botao" id="comecar">Começar</button>
+      </form>
+    </div>
+    <p id="proximo" hidden><svg class="icone" aria-hidden="true"><use href="#i-relogio"/></svg><span id="proximo-texto"></span></p>
+  </section>
+
+  <section id="registro" aria-labelledby="t-registro" hidden>
+    <h2 id="t-registro">Copos de hoje</h2>
+    <p id="vazio">Nenhum ainda. Toque em um copo quando beber.</p>
+    <ul id="lista"></ul>
+  </section>
+
+  <section id="historico" aria-labelledby="t-semana" hidden>
+    <h2 id="t-semana">Últimos 7 dias, em ml</h2>
+    <div id="semana"></div>
+    <p id="legenda">A faixa amarela marca os dias em que você bateu a meta.</p>
+  </section>
+
+  <p id="onde" role="status"></p>
+</main>
+
+<dialog id="janela" aria-labelledby="t-janela">
+  <form id="form-ajustes" novalidate autocomplete="off">
+    <div class="topo">
+      <h2 id="t-janela">Meta, copos e avisos</h2>
+      <button type="button" class="quadro fechar" aria-label="Fechar"><svg class="icone" aria-hidden="true"><use href="#i-fechar"/></svg></button>
+    </div>
+    <div>
+      <label class="rotulo" for="meta">Meta do dia</label>
+      <div class="campo"><input id="meta" inputmode="numeric" maxlength="6" aria-describedby="e-ajustes"><span>ml</span></div>
+    </div>
+    <fieldset>
+      <legend class="rotulo">Tamanho dos meus copos, em ml</legend>
+      <div class="tres">
+        <div class="campo"><input id="copo-1" inputmode="numeric" maxlength="5" aria-label="Primeiro copo, em ml"></div>
+        <div class="campo"><input id="copo-2" inputmode="numeric" maxlength="5" aria-label="Segundo copo, em ml"></div>
+        <div class="campo"><input id="copo-3" inputmode="numeric" maxlength="5" aria-label="Terceiro copo, em ml"></div>
+      </div>
+    </fieldset>
+    <label class="liga" for="avisos"><span>Avisar a cada hora</span><input type="checkbox" role="switch" id="avisos"></label>
+    <p class="falha" id="e-ajustes" role="alert"></p>
+    <button class="botao">Salvar</button>
+    <button type="button" class="leve" id="ver-aviso">Ver como o aviso aparece</button>
+  </form>
+</dialog>
+
+<dialog id="janela-outro" aria-labelledby="t-outro">
+  <form id="form-outro" novalidate autocomplete="off">
+    <div class="topo">
+      <h2 id="t-outro">Outra quantidade</h2>
+      <button type="button" class="quadro fechar" aria-label="Fechar"><svg class="icone" aria-hidden="true"><use href="#i-fechar"/></svg></button>
+    </div>
+    <div>
+      <label class="rotulo" for="quanto">Quanto você bebeu?</label>
+      <div class="campo"><input id="quanto" inputmode="numeric" maxlength="5" enterkeyhint="done" aria-describedby="e-outro"><span>ml</span></div>
+    </div>
+    <p class="falha" id="e-outro" role="alert"></p>
+    <button class="botao">Registrar</button>
+  </form>
+</dialog>
+
+<div id="recado" hidden><span id="recado-texto" role="status"></span><button type="button" id="desfazer">Desfazer</button></div>
+
+<script>
+{
+/* regras: funções puras, testadas em tests/regras.test.mjs */
+const HORA = 36e5, PADRAO = { copos: [200, 300, 500], avisos: true };
+// O dia no relógio da pessoa.
+const dois = n => String(n).padStart(2, '0');
+const chave = d => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+// "2000" e "2.000" valem; "2,5" ou texto não.
+function lerMl(valor, minimo, maximo) {
+  const s = valor.trim();
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(s)) return null;
+  const n = Number(s.replaceAll('.', ''));
+  return n >= minimo && n <= maximo ? n : null;
+}
+const inteiro = (n, a, b) => Number.isInteger(n) && n >= a && n <= b;
+function lerConfig(r) {
+  if (!inteiro(r?.meta, 200, 10000)) return null;
+  const copos = Array.isArray(r.copos) && r.copos.length === 3 && r.copos.every(c => inteiro(c, 10, 3000)) ? [...r.copos] : PADRAO.copos;
+  return { meta: r.meta, copos, avisos: r.avisos !== false };
+}
+function lerDia(r) {
+  const goles = new Map();
+  for (const [id, g] of Object.entries(r?.goles ?? {})) if (g && inteiro(g.ml, 1, 10000) && Number.isFinite(g.em)) goles.set(id, { ml: g.ml, em: g.em });
+  return { meta: inteiro(r?.meta, 200, 10000) ? r.meta : null, goles };
+}
+/* fim das regras */
+
+const $ = id => document.getElementById(id);
+const ml = n => n.toLocaleString('pt-BR', { useGrouping: 'always' });
+const agora = () => Date.now();
+const horario = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const hojeChave = () => chave(new Date(agora()));
+function no(tag, classe, ...filhos) { const e = document.createElement(tag); if (classe) e.className = classe; e.append(...filhos); return e; }
+function svg(html, classe, caixa = '0 0 24 24') {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', caixa); s.setAttribute('aria-hidden', 'true'); if (classe) s.setAttribute('class', classe);
+  s.innerHTML = html; // só recebe desenhos fixos deste arquivo e números já validados
+  return s;
+}
+let config = null, guarda = null, pronto = false, hoje = hojeChave(), proximo = agora() + HORA;
+const dias = new Map(), mudancas = new Map(); // mudancas: toques que ainda estão sendo salvos
+
+function golesDe(dia) {
+  const g = new Map(dias.get(dia)?.goles);
+  for (const [id, m] of mudancas) if (m.dia === dia) m.gole ? g.set(id, m.gole) : g.delete(id);
+  return [...g].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.em - a.em);
+}
+const total = dia => golesDe(dia).reduce((s, g) => s + g.ml, 0);
+const restante = () => config ? Math.max(0, config.meta - total(hoje)) : 0;
+
+/* ---------- tela ---------- */
+const CHEIA = 120, FUNDO = 392; // alturas, no desenho, da meta cheia e do fundo da garrafa
+let nivelAntes = null, listaAntes = '', coposAntes = '';
+function desenhar() {
+  hoje = hojeChave();
+  if (!pronto) return;
+  const bebido = total(hoje), falta = restante();
+  $('ajustes').hidden = !config; $('inicio').hidden = !!config;
+  for (const id of ['copos', 'proximo', 'registro', 'historico']) $(id).hidden = !config;
+  escrever('falta', !config ? 'Sua meta de água' : falta ? `Faltam ${ml(falta)} ml` : 'Meta batida!');
+  escrever('conta', !config ? 'Você pode mudar esse valor quando quiser.' : `${ml(bebido)} de ${ml(config.meta)} ml hoje`);
+
+  const meta = config?.meta ?? lerMl($('meta-inicial').value, 200, 10000) ?? 2000, parte = config ? bebido / meta : 0;
+  const altura = parte ? Math.min(parte, 1.12) * (FUNDO - CHEIA) : -12;
+  $('nivel').style.transform = `translateY(${FUNDO - CHEIA - altura}px)`;
+  if (nivelAntes !== null && parte > nivelAntes) { $('onda').classList.remove('mexe'); $('onda').getBoundingClientRect(); $('onda').classList.add('mexe'); }
+  nivelAntes = parte;
+  $('garrafa').setAttribute('aria-label', parte ? `Garrafa com ${Math.floor(parte * 100)}% da meta` : 'Garrafa vazia');
+  $('marcas').innerHTML = [1, .75, .5, .25].map(p => {
+    const y = FUNDO - p * (FUNDO - CHEIA), x = p === 1 ? 150 : 156;
+    return `<path d="M${x - 20} ${y}H${x}" stroke="var(--marca)" stroke-width="3" stroke-linecap="round"/><text x="168" y="${y + 6}">${ml(Math.round(meta * p))}</text>`;
+  }).join('');
+  if (!config) return;
+
+  if (coposAntes !== String(config.copos)) {
+    coposAntes = String(config.copos);
+    const maior = Math.max(...config.copos);
+    $('copos').replaceChildren(...config.copos.map(c => {
+      const a = 24 + 24 * c / maior, y = 50 - a, l = 9 + 9 * c / maior, b = l * .76; // copo maior, desenho maior
+      const forma = `M${22 - l} ${y}L${22 - b} 50H${22 + b}L${22 + l} ${y}z`, topo = y + a * .28, lt = b + (l - b) * .72;
+      const bt = no('button', '', svg(`<path d="${forma}" fill="var(--fundo)"/><path d="M${22 - lt} ${topo}L${22 - b} 50H${22 + b}L${22 + lt} ${topo}z" fill="#2ba6e6"/><path d="${forma}" fill="none" stroke="var(--tinta)" stroke-width="2.500" stroke-linejoin="round"/>`, '', '0 0 44 52'), no('span', '', ml(c), no('small', '', 'ml')));
+      bt.type = 'button'; bt.dataset.ml = c; bt.setAttribute('aria-label', `Bebi ${ml(c)} ml`);
+      return bt;
+    }));
+    const outro = no('button', 'outro', svg('<use href="#i-mais"/>', 'icone'), no('span', '', 'Outro valor'));
+    outro.type = 'button'; $('copos').append(outro);
+  }
+
+  const goles = golesDe(hoje), assinatura = hoje + goles.map(g => g.id + g.ml).join();
+  $('vazio').hidden = goles.length > 0;
+  if (assinatura !== listaAntes) {
+    listaAntes = assinatura;
+    $('lista').replaceChildren(...goles.map(g => {
+      const tirar = no('button', 'quadro', svg('<use href="#i-fechar"/>', 'icone'));
+      tirar.type = 'button'; tirar.dataset.id = g.id; tirar.setAttribute('aria-label', `Apagar ${ml(g.ml)} ml das ${horario(g.em)}`);
+      return no('li', '', no('time', '', horario(g.em)), no('b', '', ml(g.ml) + ' ml'), tirar);
+    }));
+  }
+
+  const base = new Date(agora());
+  $('semana').replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - 6 + i), k = chave(d), soma = total(k);
+    const metaDia = k === hoje ? config.meta : dias.get(k)?.meta ?? config.meta, bateu = soma >= metaDia;
+    const barra = no('i'); barra.style.setProperty('--parte', Math.min(100, soma / metaDia * 100) + '%');
+    const col = no('div', [bateu && 'bateu', k === hoje && 'hoje'].filter(Boolean).join(' '), no('b', '', soma ? ml(soma) : '–'), barra,
+      no('span', '', k === hoje ? 'hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')));
+    return col;
+  }));
+  $('proximo-texto').textContent = !config.avisos ? 'Avisos desligados' : !falta ? 'Sem mais avisos por hoje' : `Próximo aviso às ${horario(proximo)}`;
+}
+function escrever(id, frase) { if ($(id).textContent !== frase) $(id).textContent = frase; }
+
+let relogio, aoDesfazer = null;
+function recado(frase, desfazer) {
+  clearTimeout(relogio);
+  $('recado-texto').textContent = frase;
+  $('desfazer').hidden = !desfazer; aoDesfazer = desfazer || null;
+  $('recado').hidden = false;
+  relogio = setTimeout(() => { $('recado').hidden = true; }, desfazer ? 8000 : 5000);
+}
+function problema(frase, testar) { $('problema').hidden = !frase; $('problema-texto').textContent = frase || ''; $('testar').hidden = !testar; }
+
+/* ---------- aviso de cada hora ---------- */
+// Compara com o relógio em vez de contar o tempo: se o celular dormir, o aviso aparece na volta.
+function mostrarAviso() {
+  const copo = golesDe(hoje)[0]?.ml ?? config.copos[0], falta = restante();
+  const bebi = no('button', '', `Bebi ${ml(copo)} ml`), depois = no('button', '', 'Agora não');
+  bebi.type = depois.type = 'button'; bebi.id = 'bebi'; depois.id = 'depois';
+  bebi.addEventListener('click', () => registrar(copo));
+  depois.addEventListener('click', fecharAviso);
+  const frase = `São ${horario(agora())}. ` + (falta ? `Faltam ${ml(falta)} ml para a sua meta.` : 'Você já bateu a meta de hoje.');
+  $('aviso').replaceChildren(no('div', '', no('div', '', no('h2', '', 'Hora de beber água'), no('p', '', frase)), no('div', 'acoes', bebi, depois)));
+}
+function fecharAviso() { $('aviso').replaceChildren(); }
+function conferir() {
+  if (hojeChave() !== hoje) { proximo = agora() + HORA; fecharAviso(); desenhar(); }
+  if (!config || agora() < proximo) return;
+  proximo = agora() + HORA;
+  if (config.avisos && restante()) mostrarAviso();
+  desenhar();
+}
+setInterval(conferir, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir(); });
+
+/* ---------- onde os dados ficam ---------- */
+let lugar = '', pendentes = 0, lento;
+function situacao() { $('onde').textContent = pendentes ? 'Salvando…' : lugar; }
+function receber(registros) {
+  dias.clear(); config = null;
+  for (const [id, r] of registros) {
+    if (id === 'config') config = lerConfig(r);
+    else if (/^\d{4}-\d\d-\d\d$/.test(id)) dias.set(id, lerDia(r));
+  }
+  pronto = true; desenhar();
+}
+// Uma gravação por vez em cada registro, com uma nova tentativa se a rede falhar.
+const filas = new Map();
+function salvar(id, gravar) {
+  pendentes++; situacao();
+  lento ??= setTimeout(() => problema('Ainda estou tentando salvar. Confira sua internet e deixe a página aberta.'), 10000);
+  const tarefa = (filas.get(id) ?? Promise.resolve()).then(async () => {
+    try { await gravar(); } catch (e) {
+      if (e?.code !== 'unavailable') throw e;
+      await new Promise(r => setTimeout(r, 600 + Math.random() * 600));
+      await gravar();
+    }
+  }).finally(() => {
+    if (!--pendentes) { clearTimeout(lento); lento = undefined; if (guarda && !guarda.teste) problema(''); }
+    situacao();
+  });
+  filas.set(id, tarefa.catch(() => {}));
+  return tarefa;
+}
+function guardaSimples(ler, gravar) {
+  const mexer = f => { const t = ler(); f(t); gravar(t); };
+  receber(Object.entries(ler()));
+  return {
+    config: async c => mexer(t => { t.config = c; if (t[hoje]) t[hoje].meta = c.meta; }),
+    gole: async (dia, id, gole) => mexer(t => { t[dia] ??= { meta: config.meta, goles: {} }; if (gole) t[dia].goles[id] = gole; else delete t[dia].goles[id]; }),
+  };
+}
+function guardaLocal() {
+  const CHAVE = 'lembrete-de-agua-v1', ler = () => JSON.parse(localStorage.getItem(CHAVE) || '{}');
+  guarda = guardaSimples(ler, t => localStorage.setItem(CHAVE, JSON.stringify(t)));
+  addEventListener('storage', e => { if (e.key === CHAVE) receber(Object.entries(ler())); });
+  lugar = 'Seus dados ficam salvos só neste navegador.';
+}
+function guardaTeste() {
+  let memoria = {};
+  guarda = { ...guardaSimples(() => structuredClone(memoria), t => { memoria = t; }), teste: true };
+  problema('Você está usando sem salvar: ao fechar a página, os copos somem.');
+}
+function guardaConta(colecao) {
+  return {
+    async config(c) {
+      await colecao.doc('config').set(c);
+      if (dias.has(hoje)) await colecao.doc(hoje).update({ meta: c.meta });
+    },
+    // update junta os copos marcados em outro aparelho em vez de trocar o dia inteiro.
+    async gole(dia, id, gole) {
+      const doc = colecao.doc(dia);
+      try { await doc.update({ goles: { [id]: gole } }); } catch (e) {
+        if (e?.code !== 'invalid_argument' || (await doc.get()).exists) throw e;
+        if (gole) await doc.set({ meta: config.meta, goles: { [id]: gole } }); // primeiro copo do dia
+      }
+    },
+  };
+}
+function semDados(frase) {
+  guarda = null;
+  if (!pronto) { escrever('falta', 'Sem acesso aos dados'); escrever('conta', ''); }
+  problema(frase, !pronto);
+}
+async function abrirDados() {
+  // Aberto como página própria (arquivo no computador ou outro site), fora do Claude.
+  if (!window.claude?.use && self === top) {
+    try { guardaLocal(); situacao(); } catch { semDados('Este navegador não deixou abrir os dados salvos. Confira se o armazenamento de sites está liberado.'); }
+    return;
+  }
+  const FALHOU = 'Não consegui abrir seus dados salvos. Nada foi apagado. Entre na sua conta do Claude e abra a página de novo.';
+  const demora = setTimeout(() => problema('Está demorando para abrir seus dados. Confira sua internet; eles aparecem assim que a conexão voltar.'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const eu = await user?.id();
+    if (!db || !eu) { clearTimeout(demora); return semDados(FALHOU); }
+    const colecao = db.collection('data/users/' + eu);
+    guarda = guardaConta(colecao);
+    lugar = 'Seus dados ficam salvos na sua conta e só você vê.';
+    colecao.onSnapshot(s => {
+      const confirmado = !s.metadata.fromCache;
+      if (confirmado) { clearTimeout(demora); if (!pendentes) problema(''); }
+      // Uma cópia sem meta e ainda não confirmada não quer dizer que a pessoa é nova.
+      if (confirmado || s.docs.some(d => d.id === 'config')) receber(s.docs.map(d => [d.id, d.data()]));
+      situacao();
+    }, () => { clearTimeout(demora); semDados(FALHOU); });
+  } catch { clearTimeout(demora); semDados(FALHOU); }
+}
+const motivo = e => e?.code === 'quota_exceeded' ? 'o espaço da página está cheio.' : 'confira a internet e tente de novo.';
+const SEM_GUARDA = 'Seus dados não estão disponíveis agora. Tente de novo em instantes.';
+
+/* ---------- ações ---------- */
+async function mudarGole(dia, id, gole) {
+  const m = { dia, gole };
+  mudancas.set(id, m); desenhar();
+  try {
+    await salvar(dia, () => guarda.gole(dia, id, gole));
+    if (!dias.has(dia)) dias.set(dia, { meta: config.meta, goles: new Map() });
+    const g = dias.get(dia).goles;
+    gole ? g.set(id, gole) : g.delete(id);
+  } catch (e) { recado('Não salvou: ' + motivo(e)); }
+  if (mudancas.get(id) === m) mudancas.delete(id);
+  desenhar();
+}
+function registrar(quanto) {
+  if (!guarda) return recado(SEM_GUARDA);
+  const em = agora(), dia = hojeChave(), id = 'g' + em.toString(36) + Math.random().toString(36).slice(2, 7);
+  proximo = em + HORA; fecharAviso();
+  mudarGole(dia, id, { ml: quanto, em });
+  recado(`${ml(quanto)} ml registrados`, () => mudarGole(dia, id, null));
+}
+async function salvarConfig(c) {
+  if (!guarda) throw Error('sem guarda');
+  await salvar('config', () => guarda.config(c));
+  config = c;
+  const d = dias.get(hoje); if (d) d.meta = c.meta;
+  desenhar();
+}
+
+$('copos').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ml) return registrar(Number(b.dataset.ml));
+  $('quanto').value = ''; $('e-outro').textContent = '';
+  $('janela-outro').showModal(); $('quanto').focus();
+});
+$('lista').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (!guarda) return recado(SEM_GUARDA);
+  const dia = hoje, g = golesDe(dia).find(x => x.id === b.dataset.id); if (!g) return;
+  mudarGole(dia, g.id, null);
+  recado(`${ml(g.ml)} ml apagados`, () => mudarGole(dia, g.id, { ml: g.ml, em: g.em }));
+  $('desfazer').focus({ preventScroll: true });
+});
+$('desfazer').addEventListener('click', () => { const f = aoDesfazer; aoDesfazer = null; $('recado').hidden = true; if (guarda) f?.(); else recado(SEM_GUARDA); });
+$('testar').addEventListener('click', guardaTeste);
+
+const ERRO_META = 'A meta precisa ficar entre 200 e 10.000 ml.';
+$('metas').append(...[1500, 2000, 2500, 3000].map(n => { const b = no('button', 'leve', ml(n)); b.type = 'button'; b.setAttribute('aria-label', ml(n) + ' ml'); return b; }));
+$('metas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('meta-inicial').value = b.textContent; $('e-inicio').textContent = ''; desenhar(); } });
+$('meta-inicial').addEventListener('input', () => { $('e-inicio').textContent = ''; desenhar(); });
+let gravando = false;
+$('inicio').addEventListener('submit', async e => {
+  e.preventDefault(); if (gravando) return;
+  const meta = lerMl($('meta-inicial').value, 200, 10000);
+  if (!meta) { $('e-inicio').textContent = ERRO_META; return $('meta-inicial').focus(); }
+  gravando = true;
+  try { proximo = agora() + HORA; await salvarConfig({ meta, ...PADRAO }); $('copos').querySelector('button').focus({ preventScroll: true }); }
+  catch (erro) { $('e-inicio').textContent = 'Não salvou: ' + motivo(erro); }
+  gravando = false;
+});
+
+const CAMPOS = ['meta', 'copo-1', 'copo-2', 'copo-3'];
+function abrirAjustes(rascunho) {
+  [config.meta, ...config.copos].forEach((n, i) => { $(CAMPOS[i]).value = rascunho?.valores?.[i] ?? ml(n); });
+  $('avisos').checked = rascunho?.avisos ?? config.avisos;
+  $('e-ajustes').textContent = '';
+  if (!$('janela').open) $('janela').showModal();
+}
+$('ajustes').addEventListener('click', () => abrirAjustes());
+$('form-ajustes').addEventListener('submit', async e => {
+  e.preventDefault(); if (gravando) return;
+  const meta = lerMl($('meta').value, 200, 10000), copos = CAMPOS.slice(1).map(id => lerMl($(id).value, 10, 3000)), ruim = copos.indexOf(null);
+  if (!meta || ruim >= 0) {
+    $('e-ajustes').textContent = !meta ? ERRO_META : 'Cada copo precisa ter entre 10 e 3.000 ml.';
+    return $(!meta ? 'meta' : CAMPOS[ruim + 1]).focus();
+  }
+  gravando = true;
+  try {
+    const avisos = $('avisos').checked;
+    if (avisos && !config.avisos) proximo = agora() + HORA;
+    if (!avisos) fecharAviso();
+    await salvarConfig({ meta, copos, avisos });
+    $('janela').close();
+  } catch (erro) { $('e-ajustes').textContent = 'Não salvou: ' + motivo(erro); }
+  gravando = false;
+});
+$('ver-aviso').addEventListener('click', () => { $('janela').close(); mostrarAviso(); });
+$('form-outro').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = lerMl($('quanto').value, 1, 3000);
+  if (!n) { $('e-outro').textContent = 'Escreva um valor entre 1 e 3.000 ml.'; return $('quanto').focus(); }
+  $('janela-outro').close(); registrar(n);
+});
+for (const d of document.querySelectorAll('dialog')) {
+  d.querySelector('.fechar').addEventListener('click', () => d.close());
+  d.addEventListener('click', e => { // toque fora da janela
+    const r = d.getBoundingClientRect();
+    if (e.target === d && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) d.close();
+  });
+}
+
+/* ---------- início: uma versão nova recarrega a página; o que estava aberto volta ---------- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ proximo, inicial: $('meta-inicial').value, outro: $('janela-outro').open ? $('quanto').value : null,
+  ajustes: $('janela').open ? { valores: CAMPOS.map(id => $(id).value), avisos: $('avisos').checked } : null }));
+function iniciar(antes) {
+  if (Number.isFinite(antes?.proximo)) proximo = antes.proximo;
+  if (typeof antes?.inicial === 'string') $('meta-inicial').value = antes.inicial;
+  abrirDados();
+  const voltar = () => {
+    if (!pronto) return setTimeout(voltar, 100);
+    if (!config) return;
+    if (antes.ajustes) abrirAjustes(antes.ajustes);
+    else if (typeof antes.outro === 'string') { $('quanto').value = antes.outro; $('janela-outro').showModal(); }
+  };
+  if (antes?.ajustes || typeof antes?.outro === 'string') voltar();
+}
+hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data);
+}
+</script>
+</body>
+</html>
