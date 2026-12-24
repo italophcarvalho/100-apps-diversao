@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cronograma de estudos</title>
+<meta name="claude:search" content="Cronograma de estudos para provas, em português. A pessoa cadastra cada prova com matéria e data, diz quantas horas pode estudar por dia, e a página distribui as matérias nos dias até cada prova, com revisão na véspera e caixinhas para marcar o que já estudou. Mostra uma trilha de dias com blocos coloridos sobre fundo petróleo, feita para celular. Também: plano de estudos, agenda de provas, planner de estudante.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --topo:light-dark(#0f4350,#0b2f39);--topo-2:light-dark(#0a333e,#072129);--no-topo:#fff;--no-topo-2:#c5dde2;
+  --papel:light-dark(#fff,#0e1719);--tinta:light-dark(#14232a,#eef5f6);--apoio:light-dark(#52646b,#a3b6bb);
+  --linha:light-dark(#d9e1e3,#2a393d);--campo:light-dark(#f0f4f5,#19262a);
+  --acao:light-dark(#0f4350,#bfe6ee);--na-acao:light-dark(#fff,#0b2f39);
+  --prova:#c93416;--erro:light-dark(#b42c10,#ff9d87);--escura:#14232a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--papel);color:var(--tinta);font:400 17px/1.45 Gabarito,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,fieldset{margin:0;padding:0;border:0}
+ul{list-style:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--acao);outline-offset:2px}
+header :focus-visible{outline-color:#fff}
+.miolo{width:min(100%,760px);margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+.linha{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.botao{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:8px 20px;border:0;border-radius:12px;background:var(--acao);color:var(--na-acao);font-weight:600}
+.botao:active{transform:scale(.985)}
+.botao:disabled{opacity:.45;cursor:default}
+.claro{background:#fff;color:#0f4350}
+.leve{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--acao);font-weight:600}
+
+header{background:var(--topo);color:var(--no-topo)}
+header .linha{padding-top:12px}
+h1{font-size:18px;font-weight:600}
+header .botao{min-height:44px;padding:4px 16px 4px 12px}
+#proxima{margin-top:20px;font-size:clamp(32px,8.5vw,48px);font-weight:700;line-height:1.05;letter-spacing:-.015em;overflow-wrap:anywhere;text-wrap:balance}
+#resumo{margin-top:8px;color:var(--no-topo-2)}
+#trilha{display:flex;gap:4px;margin-top:20px;padding-block:4px 16px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent;
+  padding-inline:max(16px,calc((100% - 760px)/2 + 16px))}
+#trilha button{flex:none;width:44px;padding:4px 0 6px;border:0;border-radius:10px;background:none;color:#fff;display:grid;grid-template-rows:20px 112px auto;gap:4px;justify-items:center;font-size:14px;line-height:1.15}
+#trilha button.hoje{background:#fff;color:#0f4350}
+#trilha .pilha{display:flex;flex-direction:column-reverse;gap:2px;width:32px;height:112px}
+#trilha .pilha i{border-radius:4px;min-height:5px}
+#trilha .pilha i.ok{opacity:.38}
+#trilha .hoje .pilha i{box-shadow:inset 0 0 0 1px #14232a40}
+#trilha .marca{align-self:end;padding:1px 4px;border-radius:5px;background:var(--prova);color:#fff;font-size:13px;font-weight:600}
+#trilha .mes{align-self:end;font-size:13px;color:var(--no-topo-2)}
+#trilha .hoje .mes{color:inherit;font-weight:600}
+#trilha b{display:block;font-size:17px;font-weight:600}
+#trilha span{text-align:center}
+
+nav{position:sticky;top:0;z-index:3;background:var(--papel);border-bottom:1px solid var(--linha)}
+nav .miolo{display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{min-height:56px;border:0;border-bottom:3px solid transparent;background:none;color:var(--apoio);font-weight:600}
+nav button[aria-current]{color:var(--tinta);border-color:var(--acao)}
+main{padding-block:24px 72px}
+h2{font-size:24px;font-weight:700;line-height:1.15;letter-spacing:-.01em}
+.apoio{color:var(--apoio)}
+
+.dia{padding-bottom:28px;scroll-margin-top:72px}
+.dia h3{font-size:18px;font-weight:600;line-height:1.25}
+.dia.hoje h3{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.dia .leve{margin-right:-10px;flex:none;color:var(--apoio);font-weight:500;font-size:15px}
+.bloco{display:flex;align-items:center;gap:14px;margin-top:6px;padding:10px 16px 10px 12px;border-radius:12px;background:var(--c);color:var(--escura);cursor:pointer;min-height:var(--h);box-shadow:inset 0 0 0 2px var(--c)}
+.bloco span{flex:1;font-size:18px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.bloco small{display:block;font-size:14px;font-weight:400;margin-top:2px}
+.bloco b{font-weight:600;white-space:nowrap}
+.bloco input{appearance:none;flex:none;display:grid;place-items:center;width:30px;height:30px;margin:0;border:2px solid var(--escura);border-radius:8px;background:#fff9;cursor:pointer}
+.bloco input:checked{background:var(--escura) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/22px no-repeat}
+.bloco:has(:checked){background:none;color:var(--apoio)}
+.bloco input:checked{border-color:var(--apoio)}
+.bloco:has(:checked) span{font-weight:500}
+.bloco:has(:focus-visible){outline:3px solid var(--acao);outline-offset:2px}.bloco input:focus-visible{outline:0}
+.dprova{display:flex;align-items:center;gap:12px;margin-top:6px;padding:12px 16px;min-height:56px;border-radius:12px;background:var(--prova);color:#fff;font-size:18px;font-weight:600;overflow-wrap:anywhere}
+#aviso{margin-bottom:24px;padding:16px;border-radius:12px;background:var(--campo)}
+#aviso div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#aviso .botao{min-height:44px;padding:4px 16px}
+#mais{width:100%;border:0;box-shadow:inset 0 0 0 1.5px var(--linha);min-height:52px}
+#antes{margin:-8px 0 12px -10px}
+.vazio{display:grid;gap:16px;padding-block:8px;max-width:46ch}
+.vazio .botao{justify-self:start}
+
+.prova{display:grid;gap:8px;width:100%;padding:18px 0;border:0;border-bottom:1px solid var(--linha);background:none;text-align:start}
+.prova .nome{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.prova .nome i{flex:none;width:18px;height:18px;border-radius:5px;background:var(--c)}
+.prova .linha b{font-weight:600;white-space:nowrap}
+.barra{display:block;height:10px;border-radius:5px;background:var(--campo);overflow:hidden;box-shadow:inset 0 0 0 1px var(--linha)}
+.barra i{display:block;height:100%;background:var(--c)}
+.falta{color:var(--erro);font-weight:600}
+#passadas h2{font-size:18px;margin-top:32px}#passadas .prova{opacity:.75}
+
+#semana li,#todos{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;border-bottom:1px solid var(--linha)}
+#todos{margin-top:16px;padding:6px 16px;border:0;border-radius:12px;background:var(--campo);font-weight:600}
+.passo{display:flex;align-items:center;gap:4px}
+.passo button{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:10px;background:var(--campo);color:var(--acao)}
+#todos .passo button{background:var(--papel)}
+.passo button:disabled{opacity:.35;cursor:default}
+.passo output{width:72px;text-align:center;font-weight:600}
+#estado{padding-top:24px;font-size:15px;color:var(--apoio)}
+
+dialog{width:min(calc(100% - 32px),460px);max-height:calc(100% - 32px);padding:20px;border:0;border-radius:18px;background:var(--papel);color:var(--tinta)}
+dialog::backdrop{background:#04161ba6}
+dialog form{display:grid;gap:18px}
+.campo{display:grid;gap:6px;font-weight:600}
+.campo input{width:100%;min-height:52px;padding:8px 14px;border:1.5px solid var(--linha);border-radius:12px;background:var(--campo);font-weight:400;font-size:17px}
+legend{padding:0;margin-bottom:6px;font-weight:600}
+#dif{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--campo)}
+#dif label{position:relative;display:grid;place-items:center;min-height:46px;border-radius:9px;font-weight:500}
+#dif input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#dif label:has(:checked){background:var(--acao);color:var(--na-acao);font-weight:600}
+#dif label:has(:focus-visible){outline:3px solid var(--acao);outline-offset:2px}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vazado{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px var(--linha)}
+#p-apagar{color:var(--erro);justify-self:center;margin-top:-6px}
+#toast{position:fixed;z-index:9;inset:auto 16px max(16px,env(safe-area-inset-bottom,0px));margin:auto;width:fit-content;max-width:min(480px,calc(100% - 32px));display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 16px;border-radius:12px;background:#14232a;color:#fff;box-shadow:0 0 0 1px #ffffff33,0 8px 24px #0005}
+#toast button{color:#ffd166}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="miolo">
+    <div class="linha"><h1>Cronograma de estudos</h1>
+      <button class="botao claro" id="nova" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Prova</button></div>
+    <p id="proxima">Suas provas</p>
+    <p id="resumo" role="status">Carregando seu cronograma…</p>
+  </div>
+  <div id="trilha" role="group" aria-label="Dias até a última prova" tabindex="-1" hidden></div>
+  <div style="height:20px" id="folga"></div>
+</header>
+<nav aria-label="Partes do cronograma"><div class="miolo">
+  <button data-aba="plano">Plano</button><button data-aba="provas">Provas</button><button data-aba="horas">Horas</button>
+</div></nav>
+<main class="miolo">
+  <section id="plano" aria-label="Plano">
+    <div id="aviso" hidden><p id="aviso-t"></p><div><button class="botao" id="refazer">Redistribuir</button><button class="leve" id="marcar">Marcar o que estudei</button></div></div>
+    <button class="leve" id="antes" hidden></button>
+    <div id="dias"></div>
+    <button class="leve" id="mais" hidden>Mostrar mais dias</button>
+  </section>
+  <section id="provas" aria-label="Provas" hidden><div id="lista"></div><div id="passadas"></div></section>
+  <section id="horas" aria-label="Horas" hidden>
+    <h2>Quanto você pode estudar</h2>
+    <p class="apoio" style="margin-top:6px">Ao mudar as horas, o plano se ajusta de hoje em diante. O que você já marcou fica como está.</p>
+    <div id="todos"><span>Todos os dias</span><span class="passo"></span></div>
+    <ul id="semana"></ul>
+  </section>
+  <p id="estado" role="status"></p>
+</main>
+
+<dialog id="dlg-prova" aria-labelledby="p-titulo"><form id="f-prova" novalidate>
+  <h2 id="p-titulo"></h2>
+  <label class="campo">Matéria<input id="p-materia" maxlength="60" autocomplete="off" placeholder="Ex.: Matemática"></label>
+  <label class="campo">Data da prova<input id="p-data" type="date"></label>
+  <fieldset><legend>Dificuldade para você</legend><div id="dif">
+    <label><input type="radio" name="dif" id="dif1" value="1">Fácil</label>
+    <label><input type="radio" name="dif" id="dif2" value="1.5">Média</label>
+    <label><input type="radio" name="dif" id="dif3" value="2">Difícil</label></div>
+    <p class="apoio" style="font-size:15px;margin-top:6px">As mais difíceis recebem mais tempo.</p></fieldset>
+  <p class="falta" id="p-falta" role="alert" hidden></p>
+  <div class="dupla"><button type="button" class="botao vazado" data-fecha>Cancelar</button><button class="botao">Salvar</button></div>
+  <button type="button" class="leve" id="p-apagar">Excluir prova</button>
+</form></dialog>
+
+<dialog id="dlg-dia" aria-labelledby="d-titulo"><form id="f-dia">
+  <h2 id="d-titulo"></h2>
+  <div class="linha"><span>Horas só neste dia</span><span class="passo" id="d-passo"></span></div>
+  <p class="apoio" style="font-size:15px">Com 0h, o dia vira folga e o plano se ajusta nos outros.</p>
+  <div class="dupla"><button type="button" class="botao vazado" data-fecha>Cancelar</button><button class="botao">Salvar</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button class="leve" hidden></button></div>
+
+<script>
+/* regras:início */
+// Datas são textos AAAA-MM-DD; as contas usam UTC para não sofrer com horário de verão.
+const paraUTC=d=>Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10));
+const soma=(d,n)=>new Date(paraUTC(d)+n*864e5).toISOString().slice(0,10);
+const entre=(a,b)=>Math.round((paraUTC(b)-paraUTC(a))/864e5);
+const semana=d=>new Date(paraUTC(d)).getUTCDay();
+const novoEstado=()=>({horas:[120,120,120,120,120,120,120],excecoes:{},provas:[],plano:{},visto:''});
+const horasDo=(E,d)=>E.excecoes[d]??E.horas[semana(d)];
+const MAX_SEM_VER=5;  // dias de estudo que uma matéria pode ficar sem aparecer
+const MAX_NO_DIA=120; // minutos da mesma matéria por dia, se houver outra para alternar
+
+// Refaz o plano de hoje em diante. Mantém o passado e tudo o que já foi marcado.
+// A distribuição anda da última prova para hoje: os dias em que só restam as provas
+// distantes já contam para elas, e os dias próximos sobram para as provas próximas.
+function planejar(E,hoje){
+  const plano={},cred={},feito={},ids=new Set(E.provas.map(p=>p.id));
+  E.provas.forEach(p=>cred[p.id]=0);
+  for(const [d,bs] of Object.entries(E.plano)){
+    const fica=bs.filter(b=>ids.has(b.p)&&(b.ok||d<hoje));
+    if(fica.length)plano[d]=fica;
+    for(const b of fica)if(b.ok){cred[b.p]+=b.m;feito[d]=(feito[d]||0)+b.m}
+  }
+  const vivas=E.provas.filter(p=>p.data>hoje).sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
+  if(!vivas.length)return plano;
+  const livre=d=>Math.max(0,horasDo(E,d)-(feito[d]||0));
+  // Revisão na véspera; se a véspera não tem horas, no último dia livre antes dela.
+  const rev={};
+  for(const p of vivas)for(let d=soma(p.data,-1);d>=hoje;d=soma(d,-1))if(livre(d)>0){(rev[d]??=[]).push(p);break}
+  const ult={};let n=0;
+  for(let d=soma(vivas.at(-1).data,-1);d>=hoje;d=soma(d,-1)){
+    const L=livre(d);if(!L)continue;
+    n++;
+    const ativas=vivas.filter(p=>p.data>d),hojeMin=new Map();
+    ativas.forEach(p=>ult[p.id]??=n);
+    const da=(p,m)=>{hojeMin.set(p.id,(hojeMin.get(p.id)||0)+m);cred[p.id]+=m;ult[p.id]=n};
+    if(rev[d]){
+      const q=Math.floor(L/rev[d].length/5)*5;
+      rev[d].forEach((p,i)=>da(p,i?q:L-q*(rev[d].length-1)));
+    }else for(let r=L;r>0;r-=60){
+      const m=Math.min(60,r);
+      const cabe=ativas.filter(p=>(hojeMin.get(p.id)||0)+m<=MAX_NO_DIA),op=cabe.length?cabe:ativas;
+      const sumida=op.filter(p=>n-ult[p.id]>=MAX_SEM_VER).sort((a,b)=>ult[a.id]-ult[b.id])[0];
+      da(sumida||op.reduce((a,b)=>cred[b.id]/b.peso<cred[a.id]/a.peso?b:a),m);
+    }
+    const t=rev[d]?'r':'e';
+    plano[d]=[...(plano[d]||[]),...[...hojeMin].sort((a,b)=>b[1]-a[1]).map(([p,m])=>({p,t,m,ok:false}))];
+  }
+  return plano;
+}
+// Feito e total de cada prova; o que ficou para trás sem marcar não entra no total.
+function progresso(E,id,hoje){
+  let feito=0,total=0;
+  for(const [d,bs] of Object.entries(E.plano))for(const b of bs)if(b.p===id&&(b.ok||d>=hoje)){total+=b.m;if(b.ok)feito+=b.m}
+  return{feito,total};
+}
+function atrasado(E,hoje){
+  const vivas=new Set(E.provas.filter(p=>p.data>=hoje).map(p=>p.id));let m=0;
+  for(const [d,bs] of Object.entries(E.plano))if(d<hoje&&d>=E.visto)for(const b of bs)if(!b.ok&&vivas.has(b.p))m+=b.m;
+  return m;
+}
+const tempo=m=>{const h=Math.floor(m/60),r=m%60;return !h&&r?r+' min':h+'h'+(r?String(r).padStart(2,'0'):'')};
+/* regras:fim */
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CORES=['#ffd166','#9fd8ff','#ffb5a1','#a5e6c3','#d9c2ff','#ffc2de','#d3e67f','#f5b971'];
+const DIAS=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const hojeLocal=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const curta=d=>+d.slice(8)+' de '+MESES[+d.slice(5,7)-1];
+const maiusc=s=>s[0].toUpperCase()+s.slice(1);
+const cor=p=>CORES[(p.cor|0)%CORES.length];
+const quando=(d,h)=>{const n=entre(h,d);return n===0?'hoje':n===1?'amanhã':n<0?(n===-1?'ontem':`há ${-n} dias`):`em ${n} dias`};
+const prova=id=>E.provas.find(p=>p.id===id);
+
+let E=novoEstado(),hoje=hojeLocal(),pronto=false,demora=false,local=false,doc=null;
+let aba='plano',verAntes=false,limite=21,edita=null,relogio;
+
+function toast(msg,acao,fn){
+  clearTimeout(relogio);const [s,b]=$('toast').children;
+  s.textContent=msg;b.hidden=!acao;b.textContent=acao||'';b.onclick=()=>{$('toast').hidden=true;fn()};
+  $('toast').hidden=false;relogio=setTimeout(()=>$('toast').hidden=true,acao?8000:3500);
+}
+
+/* gravação: uma por vez, sempre com o estado mais recente */
+const CHAVE='cronograma-estudos';
+let sujo=false,gravando=false,falhou=false;
+function salvar(){sujo=true;grava()}
+async function grava(){
+  if(gravando||!pronto)return;
+  gravando=true;falhou=false;estado();
+  try{while(sujo){sujo=false;const c=structuredClone(E);if(local)localStorage.setItem(CHAVE,JSON.stringify(c));else await doc.set(c)}}
+  catch{sujo=true;falhou=true;toast('Não consegui salvar a última mudança.','Tentar de novo',grava)}
+  finally{gravando=false;estado()}
+}
+function estado(){
+  $('estado').textContent=!pronto?'':falhou?'A última mudança ainda não foi salva.':gravando?'Salvando…':!E.provas.length?'':local?'Salvo só neste navegador.':'Salvo na sua conta do Claude.';
+}
+const valido=d=>d&&Array.isArray(d.provas)&&Array.isArray(d.horas)&&d.horas.length===7&&d.plano&&typeof d.plano==='object';
+function receber(d){if(valido(d))E={...novoEstado(),...structuredClone(d)};else E=novoEstado()}
+function usarLocal(){
+  local=true;try{receber(JSON.parse(localStorage.getItem(CHAVE)))}catch{}
+  pronto=true;desenha();
+}
+async function ligar(){
+  const espera=setTimeout(()=>{if(!pronto){demora=true;desenha()}},10000);
+  try{
+    if(!window.claude?.use)return usarLocal();
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    const id=db&&user&&await user.id();
+    if(!id)return usarLocal();
+    doc=db.doc('data/users/'+id+'/cronograma');
+    let ultimo=null;
+    doc.onSnapshot(s=>{
+      if(s.metadata?.fromCache||s.metadata?.hasPendingWrites)return;
+      clearTimeout(espera);
+      const j=JSON.stringify(s.data()??null);
+      if(pronto&&(sujo||gravando||j===ultimo))return;
+      ultimo=j;
+      if(pronto&&igual(s.data(),E))return;
+      receber(s.data());pronto=true;demora=false;desenha();
+    },()=>{demora=true;if(!pronto)desenha();else toast('A conexão com seus dados caiu. Abra a página de novo antes de continuar.')});
+  }catch{demora=true;desenha()}
+  finally{if(local)clearTimeout(espera)}
+}
+const ordena=x=>Array.isArray(x)?x.map(ordena):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,ordena(x[k])])):x;
+const igual=(a,b)=>JSON.stringify(ordena(a??null))===JSON.stringify(ordena(b));
+
+function replanejar(){
+  hoje=hojeLocal();E.plano=planejar(E,hoje);E.visto=hoje;
+  const velho=soma(hoje,-180);
+  for(const k of Object.keys(E.plano))if(k<velho)delete E.plano[k];
+  for(const k of Object.keys(E.excecoes))if(k<hoje)delete E.excecoes[k];
+  salvar();desenha();
+}
+
+/* telas */
+function desenha(){
+  hoje=hojeLocal();
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.aba===aba?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  for(const v of ['plano','provas','horas'])$(v).hidden=!pronto||v!==aba;
+  $('nova').disabled=!pronto;
+  topo();trilha();
+  if(pronto){dias();provas();horas()}
+  estado();
+}
+function topo(){
+  const v=E.provas.filter(p=>p.data>=hoje).sort((a,b)=>a.data<b.data?-1:1)[0],bs=E.plano[hoje]||[];
+  $('proxima').textContent=v?`${v.materia} ${quando(v.data,hoje)}`:'Suas provas';
+  if(!pronto)$('resumo').textContent=demora?'Está demorando para carregar. Confira a internet e abra a página de novo.':'Carregando seu cronograma…';
+  else if(!v)$('resumo').textContent=E.provas.length?'Todas as provas cadastradas já passaram.':'Matéria, data e horas livres: o plano sai pronto.';
+  else{const t=bs.reduce((s,b)=>s+b.m,0),f=bs.reduce((s,b)=>s+(b.ok?b.m:0),0);
+    $('resumo').textContent=!t?'Hoje não há nada para estudar.':f===t?`Hoje: ${tempo(t)}, tudo feito.`:f?`Hoje: ${tempo(f)} de ${tempo(t)} feitas.`:`Hoje: ${tempo(t)} de estudo.`}
+}
+function trilha(){
+  const fim=E.provas.reduce((m,p)=>p.data>m?p.data:m,''),mostra=pronto&&fim>=hoje,el=$('trilha');
+  el.hidden=!mostra;$('folga').hidden=mostra;if(!mostra)return;
+  const ds=[];for(let d=hoje;d<=fim;d=soma(d,1))ds.push(d);
+  const max=Math.max(60,...ds.map(d=>(E.plano[d]||[]).reduce((s,b)=>s+b.m,0)));
+  const x=el.scrollLeft;
+  el.innerHTML=ds.map((d,i)=>{
+    const bs=(E.plano[d]||[]).filter(b=>prova(b.p)),pr=E.provas.filter(p=>p.data===d);
+    const fala=`${DIAS[semana(d)]}, ${curta(d)}: `+([...pr.map(p=>'prova de '+p.materia),...bs.map(b=>`${b.t==='r'?'revisão de ':''}${prova(b.p).materia} ${tempo(b.m)}`)].join(', ')||'livre');
+    return `<button data-d="${d}" class="${i?'':'hoje'}" aria-label="${esc(fala)}">${pr.length?'<span class="marca">Prova</span>':`<span class="mes">${!i?'Hoje':d.endsWith('-01')?MESES[+d.slice(5,7)-1].slice(0,3):''}</span>`}<span class="pilha">${bs.map(b=>`<i class="${b.ok?'ok':''}" style="height:${b.m/max*100}%;background:${cor(prova(b.p))}"></i>`).join('')}</span><span>${DIAS[semana(d)].slice(0,3)}<b>${+d.slice(8)}</b></span></button>`}).join('');
+  el.scrollLeft=x;
+}
+function umDia(d){
+  const bs=E.plano[d]||[],pr=E.provas.filter(p=>p.data===d),n=entre(hoje,d);
+  const nome=n===0?`Hoje, ${curta(d)}`:n===1?`Amanhã, ${curta(d)}`:`${maiusc(DIAS[semana(d)])}, ${curta(d)}`;
+  const corpo=pr.map(p=>`<div class="dprova">Prova de ${esc(p.materia)}</div>`).join('')+bs.map((b,i)=>{
+    const p=prova(b.p);if(!p)return '';
+    const obs=b.t==='r'?(entre(d,p.data)===1?'Véspera da prova':`Prova ${curta(p.data)}`):'';
+    return `<label class="bloco" style="--c:${cor(p)};--h:${Math.min(132,44+b.m*.32)|0}px"><input type="checkbox" id="b-${d}-${i}" data-d="${d}" data-i="${i}" ${b.ok?'checked':''}><span>${b.t==='r'?'Revisão de ':''}${esc(p.materia)}${obs?`<small>${obs}</small>`:''}</span><b>${tempo(b.m)}</b></label>`}).join('');
+  return `<section class="dia ${n?'':'hoje'}" id="d-${d}"><div class="linha"><h3 tabindex="-1">${nome}</h3>${n>=0?`<button class="leve" data-h="${d}" aria-label="Mudar as horas de ${curta(d)}">Mudar horas</button>`:''}</div>${corpo||'<p class="apoio">'+(horasDo(E,d)?'Nada marcado para hoje.':'Folga.')+'</p>'}</section>`;
+}
+function dias(){
+  const todos=[...new Set([hoje,...Object.keys(E.plano).filter(d=>E.plano[d].length),...E.provas.map(p=>p.data),...Object.keys(E.excecoes)])].sort();
+  const passados=todos.filter(d=>d<hoje),fut=todos.filter(d=>d>=hoje),m=atrasado(E,hoje);
+  const vivo=E.provas.some(p=>p.data>=hoje);
+  $('aviso').hidden=!m;
+  $('aviso-t').textContent=`Ficaram ${tempo(m)} de estudo sem marcar nos dias anteriores. Se você estudou, marque. Se não, redistribua para reequilibrar as matérias.`;
+  $('antes').hidden=!passados.length;$('antes').textContent=verAntes?'Esconder dias anteriores':'Ver dias anteriores';
+  const ultimaProva=E.provas.reduce((x,p)=>p.data>x?p.data:x,''),uteis=fut.filter(d=>d<=ultimaProva);
+  $('dias').innerHTML=(verAntes?passados.map(umDia).join(''):'')+(vivo?uteis.slice(0,limite).map(umDia).join('')
+    :`<div class="vazio"><h2>${E.provas.length?'Cadastre as próximas provas':'Cadastre sua primeira prova'}</h2><p>O tempo até cada prova é dividido entre as matérias, e a véspera fica só para revisão. Hoje o plano conta com ${E.horas.every(h=>h===E.horas[0])?tempo(E.horas[0])+' por dia':'as horas que você definiu'}.</p><button class="botao" data-nova>Adicionar prova</button><button class="leve" style="justify-self:start;margin-left:-10px" data-horas>Ajustar minhas horas</button></div>`);
+  $('mais').hidden=!vivo||uteis.length<=limite;
+}
+function provas(){
+  const l=[...E.provas].sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0),f=l.filter(p=>p.data>=hoje),v=l.filter(p=>p.data<hoje).reverse();
+  const um=p=>{const g=progresso(E,p.id,hoje),passou=p.data<hoje;
+    const txt=!g.total?(passou||p.data===hoje?'Sem estudo marcado':'<span class="falta">Sem horas livres antes da prova</span>'):`${tempo(g.feito)} de ${tempo(g.total)} estudadas`;
+    return `<button class="prova" data-p="${esc(p.id)}" style="--c:${cor(p)}"><span class="linha"><span class="nome"><i></i>${esc(p.materia)}</span><b>${quando(p.data,hoje)}</b></span><span class="barra"><i style="width:${g.total?g.feito/g.total*100:0}%"></i></span><span class="linha apoio"><span>${txt}</span><span>${curta(p.data)}</span></span></button>`};
+  $('lista').innerHTML=f.length?`<h2>Próximas provas</h2><p class="apoio" style="margin-top:4px">Toque em uma prova para editar.</p>${f.map(um).join('')}`:`<div class="vazio"><h2>Nenhuma prova marcada</h2><button class="botao" data-nova>Adicionar prova</button></div>`;
+  $('passadas').innerHTML=v.length?`<h2>Já passaram</h2>${v.map(um).join('')}`:'';
+}
+const passo=(id,m,nome)=>`<button type="button" data-s="${id}" data-n="-30" aria-label="Menos meia hora: ${nome}" ${m<=0?'disabled':''}><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output>${m===null?'varia':tempo(m)}</output><button type="button" data-s="${id}" data-n="30" aria-label="Mais meia hora: ${nome}" ${m>=720?'disabled':''}><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`;
+function horas(){
+  const foco=document.activeElement?.dataset,h=E.horas,ig=h.every(x=>x===h[0]);
+  $('todos').lastElementChild.innerHTML=passo('t',ig?h[0]:null,'todos os dias').replace(/disabled/g,ig?'disabled':'');
+  $('semana').innerHTML=[1,2,3,4,5,6,0].map(i=>`<li><span>${maiusc(DIAS[i])}</span><span class="passo">${passo(i,h[i],DIAS[i])}</span></li>`).join('');
+  if(foco?.s)document.querySelector(`#horas [data-s="${foco.s}"][data-n="${foco.n}"]`)?.focus();
+}
+function ir(v){aba=v;desenha();if($('plano').parentNode.getBoundingClientRect().top<0)document.querySelector('nav').scrollIntoView()}
+
+/* prova */
+function abrirProva(p,rasc){
+  edita={tipo:'prova',id:p?.id||null};
+  $('p-titulo').textContent=p?'Editar prova':'Nova prova';
+  $('p-materia').value=rasc?.a??p?.materia??'';$('p-data').value=rasc?.b??p?.data??'';
+  const peso=+(rasc?.c??p?.peso??1.5);document.querySelectorAll('[name=dif]').forEach(r=>r.checked=+r.value===peso);
+  $('p-data').min=p&&p.data<=hoje?'':soma(hoje,1);$('p-data').max=soma(hoje,366);
+  $('p-apagar').hidden=!p;$('p-falta').hidden=true;$('dlg-prova').showModal();
+}
+$('f-prova').onsubmit=e=>{
+  e.preventDefault();hoje=hojeLocal();
+  const m=$('p-materia').value.trim(),d=$('p-data').value,p=edita.id&&prova(edita.id);
+  const erro=(t,c)=>{$('p-falta').textContent=t;$('p-falta').hidden=false;$(c).focus()};
+  if(!m)return erro('Escreva o nome da matéria.','p-materia');
+  if(!/^\d{4}-\d\d-\d\d$/.test(d))return erro('Escolha a data da prova.','p-data');
+  if(d!==p?.data&&d<=hoje)return erro('Escolha uma data a partir de amanhã.','p-data');
+  if(d>soma(hoje,366))return erro('Escolha uma data dentro de um ano.','p-data');
+  const n={materia:m,data:d,peso:+document.querySelector('[name=dif]:checked').value};
+  const muda=!p||p.data!==d||p.peso!==n.peso;
+  let id=p?.id;
+  if(p)Object.assign(p,n);
+  else{
+    id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    const usos=CORES.map((_,i)=>E.provas.filter(q=>q.cor===i&&q.data>=hoje).length);
+    E.provas.push({id,...n,cor:usos.indexOf(Math.min(...usos))});
+  }
+  $('dlg-prova').close();
+  if(muda)replanejar();else{salvar();desenha()}
+  if(!p)toast(progresso(E,id,hoje).total?`${m} entrou no plano.`:`Não há horas livres antes da prova de ${m}. Aumente as horas para incluir.`);
+};
+$('p-apagar').onclick=()=>{
+  const antes=structuredClone(E),nome=prova(edita.id)?.materia;
+  E.provas=E.provas.filter(p=>p.id!==edita.id);$('dlg-prova').close();replanejar();
+  toast(`${nome} foi excluída do plano.`,'Desfazer',()=>{E=antes;salvar();desenha()});
+};
+
+/* horas de um dia só */
+function abrirDia(d,m){
+  edita={tipo:'dia',d,m:m??horasDo(E,d)};
+  $('d-titulo').textContent=maiusc(DIAS[semana(d)])+', '+curta(d);
+  $('d-passo').innerHTML=passo('d',edita.m,'neste dia');$('dlg-dia').showModal();
+}
+$('d-passo').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;
+  edita.m=Math.max(0,Math.min(720,edita.m+ +b.dataset.n));$('d-passo').innerHTML=passo('d',edita.m,'neste dia');
+  $('d-passo').querySelector(`[data-n="${b.dataset.n}"]:not(:disabled)`)?.focus()};
+$('f-dia').onsubmit=e=>{e.preventDefault();const{d,m}=edita;
+  if(m===E.horas[semana(d)])delete E.excecoes[d];else E.excecoes[d]=m;
+  $('dlg-dia').close();replanejar()};
+
+for(const d of document.querySelectorAll('dialog'))d.onclose=()=>edita=null;
+document.querySelectorAll('[data-fecha]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-aba]');if(b&&pronto)ir(b.dataset.aba)};
+$('nova').onclick=()=>abrirProva();
+$('horas').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;
+  const n=+b.dataset.n,lim=x=>Math.max(0,Math.min(720,x));
+  if(b.dataset.s==='t'){const h=E.horas,base=h.every(x=>x===h[0])?h[0]+n:120;E.horas=h.map(()=>lim(base))}
+  else E.horas[b.dataset.s]=lim(E.horas[b.dataset.s]+n);
+  replanejar()};
+document.querySelector('main').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if('nova'in b.dataset)abrirProva();
+  else if('horas'in b.dataset)ir('horas');
+  else if(b.dataset.h)abrirDia(b.dataset.h);
+  else if(b.dataset.p){const p=prova(b.dataset.p);if(p)abrirProva(p)}
+});
+$('dias').onchange=e=>{const c=e.target,b=E.plano[c.dataset.d]?.[c.dataset.i];if(!b)return;
+  b.ok=c.checked;salvar();topo();trilha();provas();
+  const m=atrasado(E,hoje);if(!m)$('aviso').hidden=true};
+$('refazer').onclick=()=>{const a=structuredClone(E);replanejar();toast('Plano refeito de hoje em diante.','Desfazer',()=>{E=a;salvar();desenha()})};
+$('marcar').onclick=()=>{verAntes=true;desenha();document.querySelector('.dia')?.scrollIntoView()};
+$('antes').onclick=()=>{verAntes=!verAntes;desenha()};
+$('mais').onclick=()=>{limite+=30;desenha()};
+$('trilha').onclick=e=>{const d=e.target.closest('[data-d]')?.dataset.d;if(!d)return;
+  aba='plano';limite=Math.max(limite,entre(hoje,d)+1);desenha();
+  const s=$('d-'+d);if(s){s.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});s.querySelector('h3').focus({preventScroll:true})}
+  else toast(`${maiusc(curta(d))} está livre.`)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hoje!==hojeLocal())desenha()});
+
+/* começo: devolve a aba e o formulário abertos quando a página é atualizada */
+function comecar(h){
+  h=h||{};if(['plano','provas','horas'].includes(h.aba))aba=h.aba;
+  desenha();ligar();
+  if(h.dlg){const t=setInterval(()=>{if(!pronto)return;clearInterval(t);
+    if(h.dlg.tipo==='dia')abrirDia(h.dlg.d,h.dlg.m);
+    else if(!h.dlg.id||prova(h.dlg.id))abrirProva(h.dlg.id&&prova(h.dlg.id),h.dlg)},200)}
+}
+window.claude?.hot?.snapshot(()=>({aba,dlg:edita&&{...edita,a:$('p-materia').value,b:$('p-data').value,c:document.querySelector('[name=dif]:checked')?.value}}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(comecar);else comecar(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
